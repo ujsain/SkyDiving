@@ -1,7 +1,3 @@
--- WindControllerEffect
--- Wraps WindLines + WindShake into a simple StartWind / StopWind API.
--- Wind runs continuously while the glider is deployed.
-
 local WindControllerEffect = {}
 
 local RunService = game:GetService("RunService")
@@ -9,9 +5,6 @@ local RunService = game:GetService("RunService")
 local WindLines = require(script:WaitForChild("WindLines"))
 local WindShake = require(script:WaitForChild("WindShake"))
 
--- =========================================================
--- TUNABLES
--- =========================================================
 local WIND_DIRECTION        = Vector3.new(1, 0, 0.3)
 local WIND_SPEED            = 80
 local WIND_POWER            = 1
@@ -19,9 +12,6 @@ local WIND_LINES_LIFETIME   = 3
 local WIND_LINES_SPAWN_RATE = 250
 local FADE_DURATION         = 0.6
 
--- =========================================================
--- INTERNAL STATE
--- =========================================================
 local windShakeInitialized = false
 local running              = false
 local currentPower         = 0
@@ -45,9 +35,6 @@ local function setShakePower(power)
 	WindShake:UpdateAllObjectSettings(s)
 end
 
--- =========================================================
--- PUBLIC: START
--- =========================================================
 function WindControllerEffect.StartWind()
 	if running then return end
 	cancelFade()
@@ -74,9 +61,6 @@ function WindControllerEffect.StartWind()
 	setShakePower(WIND_POWER)
 end
 
--- =========================================================
--- PUBLIC: STOP (soft fade-out)
--- =========================================================
 function WindControllerEffect.StopWind()
 	if not running then return end
 	running = false
@@ -97,19 +81,12 @@ function WindControllerEffect.StopWind()
 	end)
 end
 
--- =========================================================
--- PUBLIC: SET SPAWN RATE
--- Live-update the wind line particle density without re-initing.
--- =========================================================
 function WindControllerEffect.SetSpawnRate(rate)
 	if running then
 		WindLines:SetSpawnRate(rate)
 	end
 end
 
--- =========================================================
--- PUBLIC: SET DIRECTION
--- =========================================================
 function WindControllerEffect.SetWindDirection(direction)
 	if typeof(direction) ~= "Vector3" then
 		warn("[WindControllerEffect] SetWindDirection expects a Vector3, got: " .. typeof(direction))

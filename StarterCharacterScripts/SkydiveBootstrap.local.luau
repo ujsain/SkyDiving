@@ -1,8 +1,3 @@
--- SkydiveBootstrap
--- Wires the local character to SkydiveController.
--- Fall is started MANUALLY by the PlaneThrewPlayer remote event,
--- NOT by velocity-based auto trigger.
-
 local RunService       = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -18,19 +13,16 @@ local stateRemote       = EventHub.PlayerStateChanged
 local character  = script.Parent
 local controller = SkydiveController.new(character)
 
--- Listen for the server to tell us the plane threw us out
 planeThrewPlayer.OnClientEvent:Connect(function()
 	controller:StartFall()
 	stateRemote:FireServer("Skydiving")
 end)
 
--- Landing detector: FloorMaterial is a fast early-out, then a downward
--- raycast confirms real solid ground (ignoring players and rings).
 local CollectionService = game:GetService("CollectionService")
 local humanoid = character:WaitForChild("Humanoid")
 local rootPart = character:WaitForChild("HumanoidRootPart")
 
-local RAY_DISTANCE = 6 -- studs downward; slightly more than half the character height
+local RAY_DISTANCE = 6
 
 local function isRealGround()
 	local params = RaycastParams.new()
@@ -57,10 +49,8 @@ local landingConn = RunService.Heartbeat:Connect(function()
 	if controller:IsSuspended() then return end
 	if not rootPart.Parent then return end
 
-	-- Fast check: if humanoid says we're in air, skip the raycast
 	if humanoid.FloorMaterial == Enum.Material.Air then return end
 
-	-- Humanoid thinks we landed — verify with raycast
 	if isRealGround() then
 		controller:StopFall()
 		playerLanded:Fire()

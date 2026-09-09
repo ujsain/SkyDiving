@@ -1,11 +1,4 @@
---[[
-	MapSettings — Map1 (Tropical Airport)
-	Per-map configuration. MapService reads this and sends it to clients.
-	Only include overrides — anything missing falls back to MapConfig DEFAULTS.
-]]
-
 return {
-	-- Boundary rectangle (X/Z)
 	Boundary = {
 		MIN_X = -315,
 		MAX_X = 1000,
@@ -15,10 +8,8 @@ return {
 		HARD_TELEPORT_BUFFER = 150,
 	},
 
-	-- Fallback spawn CFrame {x, y, z} if no SpawnLocation found
 	FallbackSpawnCFrame = { -351, 13, 149.25 },
 
-	-- Wind tuning
 	Wind = {
 		MinPushStrength  = 14,
 		MaxPushStrength  = 25,
@@ -28,7 +19,6 @@ return {
 		SlowWindParticles = 200,
 	},
 
-	-- Altitude tuning
 	Altitude = {
 		HeightValues  = { 200, 500, 1500, 3000 },
 		MinAltitude   = 0,
@@ -36,7 +26,6 @@ return {
 		CameraMassiveShakeHeight = 500,
 	},
 
-	-- Landing scoring
 	Scoring = {
 		Tiers = {
 			{ maxDist = 6,  score = 100, label = "Perfect!",   color = { 255, 215, 0 } },

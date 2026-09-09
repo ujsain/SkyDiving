@@ -1,10 +1,3 @@
---[[
-	BusService (ServerScriptService)
-	Attaches a ProximityPrompt to the Bus model inside the active map.
-	When triggered, opens the WorldGui on the client.
-	Listens for TravelRequest to teleport the player.
-]]
-
 local Players            = game:GetService("Players")
 local TeleportService    = game:GetService("TeleportService")
 local ReplicatedStorage  = game:GetService("ReplicatedStorage")
@@ -22,15 +15,11 @@ local COOLDOWN             = 3
 
 local cooldowns: { [Player]: boolean } = {}
 
--- Build a quick lookup of valid placeIds from WorldConfig
 local validPlaces = {}
 for _, entry in ipairs(WorldConfig) do
 	validPlaces[entry.placeId] = true
 end
 
----------------------------------------------------------------------------
--- Helpers
----------------------------------------------------------------------------
 local function getAnchorPart(model: Model): BasePart?
 	if model.PrimaryPart then
 		return model.PrimaryPart
@@ -62,7 +51,6 @@ local function setupBus(busModel: Model)
 	prompt.Parent                = anchorPart
 
 	prompt.Triggered:Connect(function(player: Player)
-		-- Open the WorldGui on the client
 		EventHub.OpenWorldGui:FireClient(player)
 		print("[BusService] Opened WorldGui for", player.Name)
 	end)
@@ -70,9 +58,6 @@ local function setupBus(busModel: Model)
 	print("[BusService] Prompt attached to Bus in", busModel:GetFullName())
 end
 
----------------------------------------------------------------------------
--- Watch for the active map and find the Bus inside it
----------------------------------------------------------------------------
 local function onActiveMapLoaded(mapRoot: Folder)
 	local bus = mapRoot:FindFirstChild("Bus")
 	if bus and bus:IsA("Model") then
@@ -98,24 +83,18 @@ workspace.ChildAdded:Connect(function(child)
 	end
 end)
 
----------------------------------------------------------------------------
--- Handle TravelRequest from clients
----------------------------------------------------------------------------
 EventHub.TravelRequest.OnServerEvent:Connect(function(player: Player, placeId: number)
-	-- Validate
 	if typeof(placeId) ~= "number" then return end
 	if not validPlaces[placeId] then
 		warn("[BusService] Invalid placeId from", player.Name, ":", placeId)
 		return
 	end
 
-	-- Unlock gate (server-side security — client UI is just convenience)
 	if not WorldUnlockService.IsUnlocked(player, placeId) then
 		warn("[BusService] Player", player.Name, "tried to travel to locked world", placeId)
 		return
 	end
 
-	-- Cooldown
 	if cooldowns[player] then return end
 	cooldowns[player] = true
 
@@ -136,9 +115,6 @@ EventHub.TravelRequest.OnServerEvent:Connect(function(player: Player, placeId: n
 	end)
 end)
 
----------------------------------------------------------------------------
--- Cleanup
----------------------------------------------------------------------------
 Players.PlayerRemoving:Connect(function(player)
 	cooldowns[player] = nil
 end)

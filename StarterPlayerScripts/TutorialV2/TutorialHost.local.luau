@@ -1,39 +1,3 @@
---[[
-	TutorialHost (TutorialV2.TutorialHost)
-
-	The "dumb" runner. Knows NOTHING about any specific tutorial -- no planes,
-	coins, pets, panels. Its whole job:
-
-	  1. On spawn: fetch saved progress ONCE, collect tutorial modules from the
-	     Tutorials folder, sort by their `order` field.
-	  2. Run them STRICTLY SEQUENTIALLY: start a module, wait for it to call
-	     ctx.finish(), then start the next. (This is why two tutorials that
-	     share a PlayerState -- e.g. Skydive's "skydiving" step and Rings'
-	     "passRings" step -- never fight over the single panel.)
-	  3. On respawn: bump a token (modules' ctx.isStale() goes true), empty the
-	     shared bin (auto-disconnects every connection a module registered),
-	     and restart from saved progress.
-
-	Each tutorial module is a ModuleScript in TutorialV2.Tutorials returning:
-	  {
-	    id    = "Skydive",
-	    order = 1,
-	    run   = function(ctx) ... end,
-	  }
-
-	The ctx handed to run():
-	  ctx.saved       -> this tutorial's saved slice { completed, steps = {...} }
-	  ctx.reportStep  -> function(stepId): fire TutorialStepDone to the server
-	  ctx.finish      -> function(): "whole tutorial done; start the next one"
-	  ctx.bin         -> array; push connections/instances here for auto-cleanup
-	  ctx.isStale     -> function(): true once the player respawned; bail if yielding
-
-	Add a tutorial = drop a ModuleScript in Tutorials. Remove one = delete it.
-	The host never changes.
-
-	NOTE: created Disabled. Enable this (and disable the old system) to switch.
-]]--
-
 local Players           = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -44,9 +8,6 @@ local EventHub = require(ReplicatedStorage:WaitForChild("EventHub"))
 local TutorialStepDone    = EventHub.TutorialStepDone
 local GetTutorialProgress = EventHub.GetTutorialProgress
 
---------------------------------------------------------------------------------
--- Collect + sort modules once (folder contents don't change at runtime).
---------------------------------------------------------------------------------
 local modules = {}
 for _, m in ipairs(script.Parent:WaitForChild("Tutorials"):GetChildren()) do
 	if m:IsA("ModuleScript") then
@@ -62,15 +23,11 @@ table.sort(modules, function(a, b)
 	return (a.order or math.huge) < (b.order or math.huge)
 end)
 
---------------------------------------------------------------------------------
--- Per-run state. A "run" is one character life; rebuilt on respawn.
---------------------------------------------------------------------------------
 local runToken = 0
 local activeBin = {}
 
 local function emptyBin()
 	for _, item in ipairs(activeBin) do
-		-- Support both RBXScriptConnections and anything with :Disconnect/:Destroy.
 		if typeof(item) == "RBXScriptConnection" then
 			item:Disconnect()
 		elseif type(item) == "table" and type(item.Disconnect) == "function" then
@@ -78,13 +35,12 @@ local function emptyBin()
 		elseif typeof(item) == "Instance" then
 			item:Destroy()
 		elseif type(item) == "function" then
-			pcall(item)   -- custom teardown callback
+			pcall(item)
 		end
 	end
 	table.clear(activeBin)
 end
 
---- Has every step this module defines been saved as done?
 local function allStepsDone(savedSlice, stepIds): boolean
 	if type(stepIds) ~= "table" then return false end
 	for _, id in ipairs(stepIds) do
@@ -105,14 +61,11 @@ local function fetchProgress()
 	return {}
 end
 
---------------------------------------------------------------------------------
--- Bootstrap one character life.
---------------------------------------------------------------------------------
 local function run()
 	runToken += 1
 	local myToken = runToken
 
-	emptyBin()   -- tear down anything from the previous life
+	emptyBin()
 
 	local character = player.Character or player.CharacterAdded:Wait()
 	character:WaitForChild("HumanoidRootPart")
@@ -126,13 +79,11 @@ local function run()
 		if myToken ~= runToken then return end
 		i += 1
 		local mod = modules[i]
-		if not mod then return end   -- all tutorials done
+		if not mod then return end
 
 		local saved = progress[mod.id] or { completed = false, steps = {} }
 		if type(saved.steps) ~= "table" then saved.steps = {} end
 
-		-- Skip a fully-complete tutorial without starting it. Prefer the saved
-		-- `completed` flag; fall back to checking the module's declared steps.
 		if saved.completed == true
 			or (mod.steps and allStepsDone(saved, mod.steps)) then
 			runNext()
@@ -150,7 +101,7 @@ local function run()
 		end
 		local finished = false
 		ctx.finish = function()
-			if finished then return end   -- idempotent: ignore double-finish
+			if finished then return end
 			finished = true
 			runNext()
 		end
@@ -158,7 +109,6 @@ local function run()
 		local ok, err = pcall(mod.run, ctx)
 		if not ok then
 			warn(("[TutorialHost] Tutorial %s errored: %s"):format(tostring(mod.id), tostring(err)))
-			-- Don't let one broken tutorial wedge the chain; move on.
 			ctx.finish()
 		end
 	end

@@ -1,32 +1,13 @@
---[[
-	PanelView (TutorialV2.Shared.PanelView)
-
-	Owns the TutorialGui panels (BottomPanel / RightPanel) with slide-in and
-	text-pulse tweens. Ported from the old Tutorial.PanelView.
-
-	DIFFERENCE FROM OLD: the old PanelView hardcoded
-	    if stepData.id == "skydiving" or stepData.id == "passRings"
-	to decide which panel to use -- a "pure view" layer secretly knowing step
-	ids. That knowledge now lives in the tutorial modules, which pass `panel`
-	explicitly. This module no longer knows any step ids.
-
-	API:
-	  PanelView.show("bottom" | "right", text)
-	  PanelView.hide()
-]]--
-
 local Players      = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local player       = Players.LocalPlayer
 
 local PanelView = {}
 
--- Tween configs
 local OPEN_TWEEN   = TweenInfo.new(0.35, Enum.EasingStyle.Back,  Enum.EasingDirection.Out)
 local PULSE_TWEEN  = TweenInfo.new(0.12, Enum.EasingStyle.Quad,  Enum.EasingDirection.Out)
 local SETTLE_TWEEN = TweenInfo.new(0.12, Enum.EasingStyle.Quad,  Enum.EasingDirection.In)
 
--- Cached GUI refs (resolved lazily)
 local tGui, skyDive
 local bottomPanel, bottomMsg, bottomRestPos, bottomRestSize
 local rightPanel,  rightMsg,  rightRestPos,  rightRestSize
@@ -61,7 +42,6 @@ local function resolveGui(): boolean
 	return bottomPanel ~= nil and rightPanel ~= nil
 end
 
--- Slide panel in from its natural off-screen direction.
 local function tweenOpen(panel, restPos, isRight: boolean)
 	local offPos
 	if isRight then
@@ -73,7 +53,6 @@ local function tweenOpen(panel, restPos, isRight: boolean)
 	TweenService:Create(panel, OPEN_TWEEN, { Position = restPos }):Play()
 end
 
--- Quick size pulse when text updates on an already-visible panel.
 local function tweenTextPulse(panel, restSize)
 	local bigSize = UDim2.new(
 		restSize.X.Scale * 1.05, restSize.X.Offset,
@@ -103,8 +82,6 @@ local function hideAll()
 	if rightPanel  then rightPanel.Visible  = false end
 end
 
---- Show a panel. `which` is "bottom" or "right". The caller decides; this
---- module no longer inspects step ids.
 function PanelView.show(which: string, text: string)
 	if not resolveGui() then return end
 	if which == "right" then
@@ -123,17 +100,7 @@ function PanelView.hide()
 	tGui.Enabled = false
 end
 
---------------------------------------------------------------------------------
--- Dedicated named panels (e.g. TutorialGui.PlaneUnlock.RightPanel). These are
--- clones of the EggHatch hint frame, one per tutorial that wants its OWN panel
--- instead of sharing the SkyDiveTutorial1 bottom/right panels above. Same
--- slide/pulse look, but fully independent so two tutorials never reuse one
--- panel object.
---
--- NOTE: tGui.Enabled is shared by ALL frames under TutorialGui, so we only
--- disable it when nothing (shared OR named) is currently visible.
---------------------------------------------------------------------------------
-local namedCache = {}  -- frameName -> { panel, msg, restPos, restSize }
+local namedCache = {}
 
 local function resolveNamed(frameName: string)
 	if namedCache[frameName] then return namedCache[frameName] end
@@ -158,7 +125,6 @@ local function resolveNamed(frameName: string)
 	return entry
 end
 
---- Is any panel (shared bottom/right or any named frame) currently visible?
 local function anythingVisible(): boolean
 	if bottomPanel and bottomPanel.Visible then return true end
 	if rightPanel and rightPanel.Visible then return true end
@@ -168,7 +134,6 @@ local function anythingVisible(): boolean
 	return false
 end
 
---- Show a dedicated named panel's RightPanel with the given text.
 function PanelView.showNamed(frameName: string, text: string)
 	local entry = resolveNamed(frameName)
 	if not entry then return end
@@ -176,8 +141,6 @@ function PanelView.showNamed(frameName: string, text: string)
 	if tGui then tGui.Enabled = true end
 end
 
---- Hide a dedicated named panel. Only disables the shared TutorialGui if no
---- other panel is still showing.
 function PanelView.hideNamed(frameName: string)
 	local entry = namedCache[frameName] or resolveNamed(frameName)
 	if entry and entry.panel then

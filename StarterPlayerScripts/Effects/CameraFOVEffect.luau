@@ -1,18 +1,11 @@
--- CameraFOVEffect
--- Smoothly pushes the camera FOV during skydiving and returns it on landing.
--- API matches the other Effects modules: StartEffect() / StopEffect().
-
 local TweenService = game:GetService("TweenService")
 local Workspace    = game:GetService("Workspace")
 
 local CameraFOVEffect = {}
 
--- Config
-local DEFAULT_FOV = 70   -- normal FOV
--- TEMPORARILY DISABLED while iterating on the skydive camera rotation.
--- Set this back to 85 to re-enable the freefall FOV widening.
-local FALLING_FOV = 85   -- FOV while skydiving (was 85)
-local TWEEN_TIME  = 2    -- ramp duration in seconds
+local DEFAULT_FOV = 70
+local FALLING_FOV = 85
+local TWEEN_TIME  = 2
 
 local activeTween = nil
 

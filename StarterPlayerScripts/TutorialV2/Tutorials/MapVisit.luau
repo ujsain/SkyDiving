@@ -1,24 +1,3 @@
---[[
-	MapVisit tutorial (TutorialV2.Tutorials.MapVisit)
-	order = 8
-
-	Teaches the player that the Bus travels to other worlds. Once the player
-	has at least 2 trophies (enough to unlock the first paid world), points an
-	arrow at the Bus, and mirrors a hint panel onto TutorialGui's right panel
-	while the World map UI is open.
-
-	Complete condition: the player clicks GO to travel to an unlocked world.
-	WorldGuiController fires the WorldTravelStarted bindable at that click (we
-	can't observe our own outgoing TravelRequest:FireServer), and that's our
-	completion signal.
-
-	Data sources (all already in the game):
-	  - Trophies attribute: server-set perfect-landing count.
-	  - Bus model named "Bus" under workspace.__ActiveMap.
-	  - OpenWorldGui remote: server fires it (prompt triggered) -> WorldGui opens.
-	  - WorldTravelStarted bindable: fired by WorldGuiController on GO click.
-]]--
-
 local Players            = game:GetService("Players")
 local ReplicatedStorage  = game:GetService("ReplicatedStorage")
 
@@ -37,7 +16,7 @@ local MapVisit = {
 }
 
 local MIN_TROPHIES = 6
-local PANEL_NAME   = "MapVisit"   -- TutorialGui.MapVisit (dedicated frame)
+local PANEL_NAME   = "MapVisit"
 local HINT_MSG     = "\u{1F30D} Unlock a new map and travel there \u{2014} yohoo!"
 
 local function getTrophies(): number
@@ -45,7 +24,6 @@ local function getTrophies(): number
 	return (typeof(t) == "number") and t or 0
 end
 
--- Resolve the Bus model -> a part to aim at. May yield (map stream-in).
 local function resolveBusTarget(isStale)
 	local function pick()
 		local activeMap = workspace:FindFirstChild("__ActiveMap")
@@ -72,10 +50,6 @@ local function resolveBusTarget(isStale)
 	return model
 end
 
---------------------------------------------------------------------------------
--- Hint mirror on the World UI. Shows TutorialGui's right panel while the World
--- map panel is open. Same teardown shape as the other mirrors.
---------------------------------------------------------------------------------
 local function wireHintMirror(ctx)
 	local playerGui = player:WaitForChild("PlayerGui")
 
@@ -178,10 +152,6 @@ function MapVisit.run(ctx)
 		evaluateActive()
 	end))
 
-	-- Completion: WorldGuiController fires WorldTravelStarted (a local bindable)
-	-- the moment the player clicks GO on an unlocked world (right before it
-	-- fires TravelRequest to the server). We can't observe our own outgoing
-	-- FireServer, so this bindable is the completion signal.
 	table.insert(ctx.bin, EventHub.WorldTravelStarted.Event:Connect(function()
 		if ctx.isStale() then return end
 		complete()

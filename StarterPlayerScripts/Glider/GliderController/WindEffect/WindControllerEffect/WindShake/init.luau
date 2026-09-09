@@ -1,32 +1,17 @@
---[=[
-
-WindShake- High performance wind effect for leaves and foliage
-by: boatbomber, CloneTrooper1019
-
-Docs: https://devforum.roblox.com/t/wind-shake-high-performance-wind-effect-for-leaves-and-foliage/1039806/1
-
---]=]
-
 local CollectionService = game:GetService("CollectionService")
 local RunService = game:GetService("RunService")
 local Settings = require(script.Settings)
 local Octree = require(script.Octree)
 
-local COLLECTION_TAG = "WindShake" -- The CollectionService tag to be watched and mounted automatically
-local UPDATE_HZ = 1/45 -- Update the object positions at 45 Hz.
-local COMPUTE_HZ = 1/30 -- Compute the object targets at 30 Hz.
-
--- Use the script's attributes as the default settings.
--- The table provided is a fallback if the attributes
--- are undefined or using the wrong value types.
+local COLLECTION_TAG = "WindShake"
+local UPDATE_HZ = 1/45
+local COMPUTE_HZ = 1/30
 
 local DEFAULT_SETTINGS = Settings.new(script, {
 	WindDirection = Vector3.new(0.5, 0, 0.5);
 	WindSpeed = 20;
 	WindPower = 0.5;
 })
-
------------------------------------------------------------------------------------------------------------------
 
 local ObjectShakeAddedEvent = Instance.new("BindableEvent")
 local ObjectShakeRemovedEvent = Instance.new("BindableEvent")
@@ -203,7 +188,6 @@ function WindShake:Resume()
 		self.Running = true
 	end
 
-	-- Connect updater
 	self.UpdateConnection = self:Connect("Update", RunService.Heartbeat)
 
 	ResumedEvent:Fire()
@@ -216,7 +200,6 @@ function WindShake:Init()
 		self.Initialized = true
 	end
 
-	-- Define attributes if they're undefined.
 	local power = script:GetAttribute("WindPower")
 	local speed = script:GetAttribute("WindSpeed")
 	local direction = script:GetAttribute("WindDirection")
@@ -233,10 +216,8 @@ function WindShake:Init()
 		script:SetAttribute("WindDirection", DEFAULT_SETTINGS.WindDirection)
 	end
 
-	-- Clear any old stuff.
 	self:Cleanup()
 
-	-- Wire up tag listeners.
 	local windShakeAdded = CollectionService:GetInstanceAddedSignal(COLLECTION_TAG)
 	self.AddedConnection = self:Connect("AddObjectShake", windShakeAdded)
 
@@ -247,7 +228,6 @@ function WindShake:Init()
 		self:AddObjectShake(object)
 	end
 
-	-- Automatically start.
 	self:Resume()
 end
 

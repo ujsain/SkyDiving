@@ -1,10 +1,3 @@
---[[
-	RespawnAfterLanding
-	Handles teleporting the player back to SpawnLocation when they
-	touch the TeleportPoint in the map. Also cancels if a new fall starts.
-	Uses the shared ScreenFade module.
-]]
-
 local Players      = game:GetService("Players")
 local Workspace    = game:GetService("Workspace")
 local TweenService = game:GetService("TweenService")
@@ -18,21 +11,14 @@ local EventHub             = require(game.ReplicatedStorage:WaitForChild("EventH
 local playerStartedFalling = EventHub.playerStartedFalling
 local stateRemote          = EventHub.PlayerStateChanged
 
--- Config
 local CAMERA_DISTANCE   = 14
 local CAMERA_HEIGHT     = 2.1
 local CAMERA_TWEEN_TIME = 0.6
 
----------------------------------------------------------------------------
--- Helpers
----------------------------------------------------------------------------
 local function getSpawnCFrame()
 	return MapConfig.getSpawnCFrame()
 end
 
----------------------------------------------------------------------------
--- Camera framing
----------------------------------------------------------------------------
 local function playRespawnCameraSequence(character)
 	local hrp      = character:FindFirstChild("HumanoidRootPart")
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
@@ -59,9 +45,6 @@ local function playRespawnCameraSequence(character)
 	camera.CameraType    = Enum.CameraType.Custom
 end
 
----------------------------------------------------------------------------
--- TeleportPoint touch handler
----------------------------------------------------------------------------
 local isTeleporting = false
 local touchConnections = {}
 
@@ -75,27 +58,21 @@ local function doTeleport()
 		local hrp = character:FindFirstChild("HumanoidRootPart")
 		if not hrp then return end
 
-		-- Fade to black
 		ScreenFade:FadeIn()
 
-		-- Re-check after yield — character may have been destroyed during fade
 		character = player.Character
 		if not character then ScreenFade:SetClear() return end
 		hrp = character:FindFirstChild("HumanoidRootPart")
 		if not hrp then ScreenFade:SetClear() return end
 
-		-- Teleport to spawn
 		hrp.CFrame = getSpawnCFrame()
 
-		-- Set state back to Idle so arrow hides and systems reset
 		stateRemote:FireServer("Idle")
 
 		task.wait(0.3)
 
-		-- Fade back in
 		ScreenFade:FadeOut()
 
-		-- Smooth camera
 		playRespawnCameraSequence(character)
 	end)
 
@@ -133,11 +110,9 @@ local function clearConnections()
 	touchConnections = {}
 end
 
--- Find and connect to TeleportPoint in the map
 local function setupTeleportPoint()
 	clearConnections()
 
-	-- Try __ActiveMap first, then fall back to any Map folder in workspace
 	local mapRoot = MapConfig.getMapRoot()
 	if not mapRoot then
 		for _, child in ipairs(Workspace:GetChildren()) do
@@ -156,7 +131,6 @@ local function setupTeleportPoint()
 	local tpFolder = mapRoot:FindFirstChild("TeleportPoint", true)
 	if not tpFolder then return end
 
-	-- Find ALL Detector parts across all TeleportPoint children
 	local detectorCount = 0
 	for _, desc in ipairs(tpFolder:GetDescendants()) do
 		if desc.Name == "Detector" and desc:IsA("BasePart") then
@@ -175,11 +149,6 @@ local function setupTeleportPoint()
 	end
 end
 
----------------------------------------------------------------------------
--- Event wiring
----------------------------------------------------------------------------
-
--- Cancel teleport if player starts a new fall mid-fade
 playerStartedFalling.Event:Connect(function()
 	if isTeleporting then
 		isTeleporting = false
@@ -197,16 +166,14 @@ playerStartedFalling.Event:Connect(function()
 	end
 end)
 
--- Re-setup when map changes
 local mapChangedEvt = EventHub.MapConfigChanged
 if mapChangedEvt then
 	mapChangedEvt.Event:Connect(function()
-		task.wait(1) -- let map load
+		task.wait(1)
 		setupTeleportPoint()
 	end)
 end
 
--- Initial setup (delayed to let map load)
 task.spawn(function()
 	task.wait(2)
 	setupTeleportPoint()

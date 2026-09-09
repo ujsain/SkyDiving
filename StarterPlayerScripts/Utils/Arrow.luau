@@ -15,7 +15,6 @@ local BEAM_CONFIG = {
 	Transparency = NumberSequence.new(0),
 }
 
--- How far above the ground the beam floats (tweak this!)
 local GROUND_Y_OFFSET = 1.5
 
 local _beam = nil
@@ -57,7 +56,6 @@ local function UpdatePositions()
 	local originPos = GetPosition(_originRef)
 	local targetPos = GetPosition(_targetRef)
 	if originPos and targetPos then
-		-- Offset origin down to foot level if tracking a character
 		if typeof(_originRef) == 'Instance' and _originRef:IsA('BasePart') then
 			local character = _originRef.Parent
 			if character then
@@ -69,7 +67,6 @@ local function UpdatePositions()
 			end
 		end
 
-		-- Flatten both points to the same Y (ground level) so beam lies flat
 		local groundY = originPos.Y + GROUND_Y_OFFSET
 		_att0.WorldPosition = Vector3.new(originPos.X, groundY, originPos.Z)
 		_att1.WorldPosition = Vector3.new(targetPos.X, groundY, targetPos.Z)

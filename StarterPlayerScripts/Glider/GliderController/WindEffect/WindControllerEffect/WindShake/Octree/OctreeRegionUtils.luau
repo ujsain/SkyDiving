@@ -1,6 +1,3 @@
---- Octree implementation
--- @module OctreeRegionUtils
-
 local EPSILON = 1e-6
 local SQRT_3_OVER_2 = math.sqrt(3) / 2
 local SUB_REGION_POSITION_OFFSET = {
@@ -16,10 +13,6 @@ local SUB_REGION_POSITION_OFFSET = {
 
 local OctreeRegionUtils = {}
 
--- See basic algorithm:
--- luacheck: push ignore
--- https://github.com/PointCloudLibrary/pcl/blob/29f192af57a3e7bdde6ff490669b211d8148378f/octree/include/pcl/octree/impl/octree_search.hpp#L309
--- luacheck: pop
 local function GetNeighborsWithinRadius(Region, Radius, PositionX, PositionY, PositionZ, ObjectsFound, NodeDistances2, MaxDepth, ObjectsLength, DistancesLength)
 	if not MaxDepth then
 		error("Missing MaxDepth.")
@@ -29,7 +22,6 @@ local function GetNeighborsWithinRadius(Region, Radius, PositionX, PositionY, Po
 	local SearchRadiusSquared = SearchRadius * SearchRadius + EPSILON
 	local RadiusSquared = Radius * Radius
 
-	-- for each child
 	for _, ChildRegion in next, Region.SubRegions do
 		local ChildPosition = ChildRegion.Position
 		local ChildPositionX = ChildPosition[1]
@@ -41,7 +33,6 @@ local function GetNeighborsWithinRadius(Region, Radius, PositionX, PositionY, Po
 		local OffsetZ = PositionZ - ChildPositionZ
 		local Distance2 = OffsetX * OffsetX + OffsetY * OffsetY + OffsetZ * OffsetZ
 
-		-- within search radius
 		if Distance2 <= SearchRadiusSquared then
 			if ChildRegion.Depth == MaxDepth then
 				for Node in next, ChildRegion.Nodes do

@@ -1,24 +1,8 @@
---[[
-	JumpLogStore (ServerScriptService.Analytics.JumpLogStore)
-
-	Buffered DataStore wrapper for per-jump analytics rows.
-	Completely separate from ProfileStore — own DataStore ("JumpLogs_v1"),
-	own keys ("log_<userId>"). Never touches player profiles.
-
-	API:
-	  JumpLogStore.Append(userId, entry)  -- buffer an entry (no yield)
-	  JumpLogStore.Flush(userId)          -- write buffer to DataStore (yields)
-	  JumpLogStore.FlushAll()
-	  JumpLogStore.Get(userId)            -- saved + still-buffered entries
-	  JumpLogStore.Print(userId)          -- formatted table in the output
-	  JumpLogStore.Wipe(userId)           -- delete one player's log
-]]
-
 local DataStoreService = game:GetService("DataStoreService")
 
 local STORE_NAME  = "JumpLogs_v1"
 local KEY_PREFIX  = "log_"
-local MAX_ENTRIES = 500      -- per player, oldest trimmed first
+local MAX_ENTRIES = 500
 local MAX_RETRIES = 3
 
 local JumpLogStore = {}
@@ -72,7 +56,6 @@ function JumpLogStore.Flush(userId: number): boolean
 		task.wait(2 ^ attempt)
 	end
 
-	-- All retries failed: re-queue at the front so nothing is lost while the server lives.
 	local cur = buffers[userId] or {}
 	for i = #toWrite, 1, -1 do
 		table.insert(cur, 1, toWrite[i])

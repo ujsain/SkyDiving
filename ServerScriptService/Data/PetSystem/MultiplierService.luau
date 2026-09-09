@@ -1,10 +1,3 @@
---[[
-	MultiplierService  (ServerScriptService.Data.PetSystem.MultiplierService)
-
-	Calculates total coin multiplier from equipped pets.
-	Additive stacking: 3 pets with 2x each = 1 + 1 + 1 + 1 = 4x
-]]
-
 local ServerScriptService = game:GetService("ServerScriptService")
 local DataManager = require(ServerScriptService.Data.DataManager)
 

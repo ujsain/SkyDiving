@@ -1,8 +1,3 @@
--- TierHighlighter
--- When the player lands on a Podium tier, that tier blinks
--- (SmoothPlastic <-> Neon) and all others get dimmed.
--- Resets when the next skydive begins.
-
 local Players            = game:GetService("Players")
 local RunService         = game:GetService("RunService")
 local ReplicatedStorage  = game:GetService("ReplicatedStorage")
@@ -13,7 +8,6 @@ local playerStartedFalling = EventHub.playerStartedFalling
 
 local player = Players.LocalPlayer
 
--- Shared landing detector (per-foot blockcast, higher-score tier wins).
 local LandingDetector = require(
 	script.Parent
 		:WaitForChild("LandingScoreClient")
@@ -21,28 +15,19 @@ local LandingDetector = require(
 		:WaitForChild("LandingDetector")
 )
 
----------------------------------------------------------------------------
--- Config
----------------------------------------------------------------------------
 local DULL_FACTOR      = 0.8
 local GRAY_TARGET      = Color3.fromRGB(100, 100, 100)
-local BLINK_SPEED      = 2       -- full cycles per second
-local TRANSPARENCY_A   = 0       -- transparency when SmoothPlastic
-local TRANSPARENCY_B   = 0.2     -- transparency when Neon
-local RESET_DELAY      = 6       -- seconds before auto-reset (0 = no auto)
+local BLINK_SPEED      = 2
+local TRANSPARENCY_A   = 0
+local TRANSPARENCY_B   = 0.2
+local RESET_DELAY      = 6
 
----------------------------------------------------------------------------
--- State
----------------------------------------------------------------------------
 local originalColors:    { [BasePart]: Color3 }          = {}
 local originalMaterials: { [BasePart]: Enum.Material }   = {}
 local originalTransparencies: { [BasePart]: number }     = {}
 local blinkConn: RBXScriptConnection? = nil
 local isHighlighting = false
 
----------------------------------------------------------------------------
--- Helpers
----------------------------------------------------------------------------
 local function getPodium(): Folder?
 	local mapRoot = workspace:FindFirstChild("__ActiveMap")
 	if not mapRoot then return nil end
@@ -62,8 +47,6 @@ local function getTierParts(): { BasePart }
 	return parts
 end
 
--- Delegates to the shared LandingDetector, then keeps only hits that are
--- actual scoring tiers (so bare ground / non-tier parts don't get highlighted).
 local function detectLandedTier(): BasePart?
 	local character = player.Character
 	if not character then return nil end
@@ -75,20 +58,15 @@ local function detectLandedTier(): BasePart?
 	return nil
 end
 
----------------------------------------------------------------------------
--- Core
----------------------------------------------------------------------------
 local function reset()
 	if not isHighlighting then return end
 	isHighlighting = false
 
-	-- Stop blink loop
 	if blinkConn then
 		blinkConn:Disconnect()
 		blinkConn = nil
 	end
 
-	-- Restore everything
 	for part, col in pairs(originalColors) do
 		if part and part.Parent then
 			part.Color        = col
@@ -109,7 +87,6 @@ local function highlightTier(landedPart: BasePart)
 
 	isHighlighting = true
 
-	-- Save originals + dim non-landed tiers
 	for _, tier in ipairs(tiers) do
 		originalColors[tier]         = tier.Color
 		originalMaterials[tier]      = tier.Material
@@ -120,7 +97,6 @@ local function highlightTier(landedPart: BasePart)
 		end
 	end
 
-	-- Blink the landed tier
 	blinkConn = RunService.Heartbeat:Connect(function()
 		if not landedPart or not landedPart.Parent then
 			reset()
@@ -137,7 +113,6 @@ local function highlightTier(landedPart: BasePart)
 		end
 	end)
 
-	-- Auto-reset
 	if RESET_DELAY > 0 then
 		local currentConn = blinkConn
 		task.delay(RESET_DELAY, function()
@@ -148,9 +123,6 @@ local function highlightTier(landedPart: BasePart)
 	end
 end
 
----------------------------------------------------------------------------
--- Event connections
----------------------------------------------------------------------------
 playerLanded.Event:Connect(function(reason)
 	if reason == "SkipButtonClicked" then return end
 

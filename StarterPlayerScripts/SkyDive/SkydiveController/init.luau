@@ -1,32 +1,14 @@
--- SkydiveController
--- Client-side module: fall physics + fall animation, auto-triggered
--- only when downward velocity is "massive enough".
---
--- Public API:
---   SkydiveController.new(character)
---   SkydiveController.getActive()        -- returns the active controller on this client (or nil)
---
--- Instance methods:
---   :StartFall()   / :StopFall()         -- manual fall control
---   :StartAnimation() / :StopAnimation() -- animation only
---   :EnableAutoTrigger() / :DisableAutoTrigger()
---   :Suspend()     / :Resume()           -- hand off control to another system (e.g. glider)
---   :IsFalling() / :IsSuspended()
---   :Destroy()
-
 local RunService = game:GetService("RunService")
 
 local SkydiveOrientation = require(script:WaitForChild("SkydiveOrientation"))
 
 local SkydiveController = {}
 SkydiveController.__index = SkydiveController
-SkydiveController._active = nil  -- module-level: the controller on this client
+SkydiveController._active = nil
 
--- All events via the central EventHub module
 local EventHub = require(game.ReplicatedStorage:WaitForChild("EventHub"))
 local playerStartedFalling = EventHub.playerStartedFalling
 local playerLanded = EventHub.playerLanded
-
 
 local DEFAULTS = {
 	FallAnimId       = "rbxassetid://72336034066699",
@@ -37,7 +19,6 @@ local DEFAULTS = {
 	HorizontalAccel  = 180,
 }
 
--- ------------------------------------------------------------------ helpers
 local function approach(current, target, accel, dt)
 	local delta   = target - current
 	local maxStep = accel * dt
@@ -45,12 +26,10 @@ local function approach(current, target, accel, dt)
 	return current + (delta > 0 and maxStep or -maxStep)
 end
 
--- ------------------------------------------------------------------ registry
 function SkydiveController.getActive()
 	return SkydiveController._active
 end
 
--- ------------------------------------------------------------------ construction
 function SkydiveController.new(character)
 	assert(typeof(character) == "Instance", "SkydiveController.new expects a character Instance")
 	local humanoid = character:WaitForChild("Humanoid")
@@ -84,7 +63,6 @@ function SkydiveController.new(character)
 	return self
 end
 
--- ------------------------------------------------------------------ animation
 function SkydiveController:_loadAnimation()
 	local anim = Instance.new("Animation")
 	anim.AnimationId = self.FallAnimId
@@ -106,7 +84,6 @@ function SkydiveController:StopAnimation()
 	end
 end
 
--- ------------------------------------------------------------------ velocity
 function SkydiveController:_applyVelocity(dt)
 	local rp = self.RootPart
 	if not rp or not rp.Parent then return end
@@ -125,7 +102,6 @@ function SkydiveController:_applyVelocity(dt)
 	rp.AssemblyLinearVelocity = Vector3.new(newX, newY, newZ)
 end
 
-------------------------------------------------------------------- fall lifecycle
 function SkydiveController:StartFall()
 	if self._isFalling or self._suspended then return end
 	self._isFalling = true
@@ -159,27 +135,21 @@ end
 function SkydiveController:IsFalling()   return self._isFalling  end
 function SkydiveController:IsSuspended() return self._suspended end
 
--------------------------------------------------------------------- suspend / resume
--- Suspend: another system (like a glider tool) is taking over.
--- Stops current fall and blocks auto-trigger from firing.
 function SkydiveController:Suspend()
 	if self._suspended then return end
 	self._suspended = true
 	self:StopFall()
 end
 
--- Resume: skydive control is yours again. Auto-trigger will re-evaluate
--- on the next heartbeat; if still falling fast, StartFall will fire.
 function SkydiveController:Resume()
 	if not self._suspended then return end
 	self._suspended = false
 end
 
--------------------------------------------------------------------- auto trigger
 function SkydiveController:EnableAutoTrigger()
 	if self._autoConn then return end
 	self._autoConn = RunService.Heartbeat:Connect(function()
-		if self._suspended then return end  -- hand-off gate
+		if self._suspended then return end
 
 		local rp = self.RootPart
 		if not rp or not rp.Parent then return end
@@ -208,7 +178,6 @@ function SkydiveController:DisableAutoTrigger()
 	end
 end
 
--------------------------------------------------------------------- cleanup
 function SkydiveController:Destroy()
 	self:DisableAutoTrigger()
 	self:StopFall()

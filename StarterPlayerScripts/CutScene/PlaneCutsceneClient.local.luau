@@ -1,7 +1,3 @@
--- PlaneCutsceneClient
--- Listens for the CutsceneFade remote and fades the screen
--- using the shared ScreenFade module.
-
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ScreenFade = require(script.Parent:WaitForChild("ScreenFade"))

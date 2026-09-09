@@ -1,7 +1,3 @@
--- RangeCircleEffect
--- Glows up the RangeCircle and spawns sparkle particles when the
--- local player steps inside a plane's trigger range.
-
 local Players            = game:GetService("Players")
 local RunService         = game:GetService("RunService")
 local CollectionService  = game:GetService("CollectionService")
@@ -21,10 +17,7 @@ local GLOW_TRANSPARENCY = 0.15
 local TWEEN_IN  = TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 local TWEEN_OUT = TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 
--- Track which circles are currently glowing
 local activeCircles = {}
--- Track the active transparency tween per circle so we can cancel it (e.g. when
--- the plane goes airborne) instead of letting it fight the value the server set.
 local circleTweens = {}
 
 local function getRoot()
@@ -52,9 +45,6 @@ local function refPosition(plane)
 	return Vector3.zero
 end
 
----------------------------------------------------------------------------
--- Toggle the pre-placed effects on the Mesh child (Particles, Light)
----------------------------------------------------------------------------
 local function setMeshEffects(circle, enabled)
 	local mesh = circle:FindFirstChild("Mesh")
 	if not mesh then return end
@@ -74,13 +64,11 @@ local function activateCircle(circle)
 
 	local mesh = circle:FindFirstChild("Mesh")
 	if mesh and mesh:IsA("MeshPart") then
-		-- Tween the torus mesh to glow
 		local tween = TweenService:Create(mesh, TWEEN_IN, { Transparency = GLOW_TRANSPARENCY })
 		circleTweens[circle] = tween
 		tween:Play()
 		setMeshEffects(circle, true)
 	else
-		-- Fallback: tween the Part itself (planes without a Mesh child)
 		local tween = TweenService:Create(circle, TWEEN_IN, { Transparency = GLOW_TRANSPARENCY })
 		circleTweens[circle] = tween
 		tween:Play()
@@ -104,10 +92,6 @@ local function deactivateCircle(circle)
 	end
 end
 
---- Fully hides the ring while the plane is airborne.
--- Unlike deactivateCircle (which eases to the faint IDLE opacity), this snaps
--- the ring to fully invisible and cancels any in-flight tween so it can't fight
--- the value. The server's _showRangeCircle restores the saved opacity on landing.
 local function hideCircle(circle)
 	activeCircles[circle] = nil
 
@@ -134,7 +118,6 @@ RunService.Heartbeat:Connect(function()
 		local circle = plane:FindFirstChild("RangeCircle")
 		if not circle then continue end
 
-		-- Plane is airborne -- fully hide the ring (transparency 1, effects off).
 		if plane:GetAttribute(STATE_ATTR) == "InAir" then
 			hideCircle(circle)
 			continue

@@ -1,16 +1,3 @@
---[[
-	PlaneSystem  (central orchestrator)
-	ONE script that manages ALL planes tagged "CutscenePlane".
-	Each tagged plane gets its own countdown timer + cutscene runner.
-	To add a new plane: just tag the model "CutscenePlane" in Studio.
-
-	Hierarchy:
-	  ServerScriptService
-	   +-- PlaneSystem (this script)
-	       +-- CountdownTimer  (ModuleScript, class)
-	       +-- CutsceneRunner   (ModuleScript, class)
-]]
-
 local Players           = game:GetService("Players")
 local RunService        = game:GetService("RunService")
 local CollectionService = game:GetService("CollectionService")
@@ -21,14 +8,10 @@ local CutsceneRunner = require(script:WaitForChild("CutsceneRunner"))
 local PlaneConfig    = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("PlaneConfig"))
 local PlaneUnlockService = require(game.ServerScriptService.Data.PlaneUnlockService)
 
--- Shared constants
 local TAG = PlaneConfig.TAG
 local ATTR_NAME = PlaneConfig.COUNTDOWN_ATTR
 local STATE_ATTR = PlaneConfig.PLANE_STATE_ATTR
 
----------------------------------------------------------------------------
--- 3D Billboard countdown (replaces the old 2D ScreenGui HUD)
----------------------------------------------------------------------------
 local function colorFor(text)
 	if text == "GO!" then
 		return Color3.fromRGB(100, 255, 100)
@@ -83,9 +66,6 @@ local function createBillboard(planeModel, adornee)
 	return billboard
 end
 
--- Per-plane config readers. Each plane Model should have a Configuration
--- child with NumberValue children ("TriggerRange", "CountdownSeconds").
--- If the Configuration or a value is missing, the PlaneConfig default is used.
 local function getConfigValue(planeModel, name, default)
 	local config = planeModel:FindFirstChild("Configuration")
 	if not config then return default end
@@ -112,20 +92,11 @@ local function getPlanePrice(planeModel)
 	return 0
 end
 
----------------------------------------------------------------------------
--- Shared RemoteEvent (one for all planes) — now from EventHub
----------------------------------------------------------------------------
 local EventHub = require(ReplicatedStorage:WaitForChild("EventHub"))
 local fadeRemote = EventHub.CutsceneFade
 
----------------------------------------------------------------------------
--- Per-plane state table
----------------------------------------------------------------------------
-local planeStates = {} -- keyed by plane Model instance
+local planeStates = {}
 
----------------------------------------------------------------------------
--- Helper: get all players within range of a position
----------------------------------------------------------------------------
 local function getNearbyPlayers(position, range)
 	local list = {}
 	for _, player in ipairs(Players:GetPlayers()) do
@@ -137,11 +108,7 @@ local function getNearbyPlayers(position, range)
 	return list
 end
 
----------------------------------------------------------------------------
--- Scale a RangeCircle + its torus Mesh to match the given diameter.
--- Hides the cylinder Part and sets all effects to idle (disabled).
----------------------------------------------------------------------------
-local BASE_DIAMETER = 100  -- authored mesh size in Studio
+local BASE_DIAMETER = 100
 
 local function initRangeCircle(planeModel)
 	local range  = getTriggerRange(planeModel)
@@ -154,15 +121,12 @@ local function initRangeCircle(planeModel)
 	local mesh = circle:FindFirstChild("Mesh")
 	if not mesh or not mesh:IsA("MeshPart") then return end
 
-	-- Hide the cylinder Part; the torus Mesh is the visual
 	circle.Transparency = 1
 
-	-- Scale the torus ring to match trigger range
 	local scale = diameter / BASE_DIAMETER
 	mesh.Size = Vector3.new(diameter, 0.3 * scale, diameter)
-	mesh.Transparency = 0.65 -- idle opacity
+	mesh.Transparency = 0.65
 
-	-- Disable all effects until player enters range (client toggles them)
 	for _, child in ipairs(mesh:GetChildren()) do
 		if child:IsA("ParticleEmitter") or child:IsA("PointLight") then
 			child.Enabled = false
@@ -170,22 +134,15 @@ local function initRangeCircle(planeModel)
 	end
 end
 
----------------------------------------------------------------------------
--- Setup: called once per tagged plane
----------------------------------------------------------------------------
 local ServerStorage = game:GetService("ServerStorage")
 
 local function setupPlane(planeModel)
 	if planeStates[planeModel] then return end
 
-	-- Skip planes still sitting in ServerStorage; only register the
-	-- clones that MapService moves into Workspace.
 	if planeModel:IsDescendantOf(ServerStorage) then return end
 
 	local engine = planeModel:FindFirstChild("Core", true)
 
-	-- Collect ALL parts named "SpawnPosition" so designers can place
-	-- 1 or many.  When there are several, the runner picks one at random.
 	local spawnParts = {}
 	for _, desc in ipairs(planeModel:GetDescendants()) do
 		if desc:IsA("BasePart") and desc.Name == "SpawnPosition" then
@@ -198,35 +155,25 @@ local function setupPlane(planeModel)
 		return
 	end
 	
-	-- Each plane uses its own SpawnPosition(s) as-is. Set the Y in Studio
-	-- to control how high the player spawns for that specific plane.
-	-- If multiple SpawnPositions exist, one is chosen at random per cutscene.
-
-	-- Snapshot parked position
 	local originCFrame = planeModel:GetPivot()
 
-	-- Anchor all parts for rigid PivotTo
 	for _, d in ipairs(planeModel:GetDescendants()) do
 		if d:IsA("BasePart") then
 			d.Anchored = true
 		end
 	end
 
-	-- Create per-plane instances
 	local countdown = getCountdownSeconds(planeModel)
 	local timer  = CountdownTimer.new(planeModel, countdown)
 	local runner = CutsceneRunner.new(planeModel, spawnParts, originCFrame, fadeRemote)
 
-	-- 3D world billboard above the plane
 	createBillboard(planeModel, engine)
 
 	initRangeCircle(planeModel)
 
-	-- Wire countdown finish -> cutscene
 	timer:onFinished(function()
 		local range = getTriggerRange(planeModel)
 		local allNearby = getNearbyPlayers(engine.Position, range)
-		-- Only unlocked players board the plane.
 		local passengers = {}
 		local pName = planeModel.Name
 		local pPrice = getPlanePrice(planeModel)
@@ -239,18 +186,15 @@ local function setupPlane(planeModel)
 			task.spawn(function()
 				planeModel:SetAttribute(STATE_ATTR, "InAir")
 				runner:run(passengers)
-				-- Plane is back and parked; show the default countdown again.
 				planeModel:SetAttribute(STATE_ATTR, "Idle")
 				timer:resetDisplay()
 			end)
 		else
-			-- No passengers left; restore billboard immediately.
 			planeModel:SetAttribute(STATE_ATTR, "Idle")
 			timer:resetDisplay()
 		end
 	end)
 
-	-- Initial plane state
 	planeModel:SetAttribute(STATE_ATTR, "Idle")
 
 	local price = getPlanePrice(planeModel)
@@ -261,23 +205,17 @@ local function setupPlane(planeModel)
 		timer  = timer,
 		runner = runner,
 		price  = price,
-		_lockedNearby = {},     -- tracks locked players in range for attribute cleanup
-		_boardingPlayers = {},  -- tracks players we moved into "Boarding" so we can release them
+		_lockedNearby = {},
+		_boardingPlayers = {},
 	}
 
 	print("[PlaneSystem] Registered plane: " .. planeModel:GetFullName())
 end
 
----------------------------------------------------------------------------
--- Teardown: called when a tagged plane is removed
----------------------------------------------------------------------------
 local function teardownPlane(planeModel)
 	planeStates[planeModel] = nil
 end
 
----------------------------------------------------------------------------
--- Register existing planes + listen for future ones
----------------------------------------------------------------------------
 for _, plane in ipairs(CollectionService:GetTagged(TAG)) do
 	setupPlane(plane)
 end
@@ -285,13 +223,9 @@ end
 CollectionService:GetInstanceAddedSignal(TAG):Connect(setupPlane)
 CollectionService:GetInstanceRemovedSignal(TAG):Connect(teardownPlane)
 
----------------------------------------------------------------------------
--- Main loop: check ALL planes every frame
----------------------------------------------------------------------------
 RunService.Heartbeat:Connect(function()
 	for _, state in pairs(planeStates) do
 		if state.runner:isBusy() then
-			-- Clear lock attributes for everyone while plane is in the air.
 			for player, _ in pairs(state._lockedNearby) do
 				player:SetAttribute("NearLockedPlane", nil)
 				player:SetAttribute("NearLockedPlanePrice", nil)
@@ -305,7 +239,6 @@ RunService.Heartbeat:Connect(function()
 		local pName   = state.plane.Name
 		local pPrice  = state.price
 
-		-- Split nearby into eligible (unlocked) and locked.
 		local eligible = {}
 		local newLockedSet = {}
 		for _, p in ipairs(nearby) do
@@ -316,7 +249,6 @@ RunService.Heartbeat:Connect(function()
 			end
 		end
 
-		-- Notify locked players entering range.
 		for player, _ in pairs(newLockedSet) do
 			if not state._lockedNearby[player] then
 				player:SetAttribute("NearLockedPlane", pName)
@@ -324,7 +256,6 @@ RunService.Heartbeat:Connect(function()
 			end
 		end
 
-		-- Clear attributes for locked players who left range.
 		for player, _ in pairs(state._lockedNearby) do
 			if not newLockedSet[player] then
 				player:SetAttribute("NearLockedPlane", nil)
@@ -334,18 +265,11 @@ RunService.Heartbeat:Connect(function()
 
 		state._lockedNearby = newLockedSet
 
-		-- Build a quick lookup of who is eligible & in range this frame.
 		local eligibleSet = {}
 		for _, p in ipairs(eligible) do
 			eligibleSet[p] = true
 		end
 
-		-- Release anyone we previously moved into "Boarding" who has now left
-		-- range. Without this the player's PlayerState stays "Boarding" forever,
-		-- so the Skydive tutorial's "Hold on — you're about to jump!" panel
-		-- (activeOn = Boarding) never goes away. Only ever flip Boarding -> Idle
-		-- so we never stomp a player who already advanced (Cutscene, Skydiving,
-		-- ...). This loop also self-cleans the set as states move on.
 		for p, _ in pairs(state._boardingPlayers) do
 			if not eligibleSet[p] then
 				if p.Parent and p:GetAttribute("PlayerState") == "Boarding" then
@@ -353,17 +277,10 @@ RunService.Heartbeat:Connect(function()
 				end
 				state._boardingPlayers[p] = nil
 			elseif p:GetAttribute("PlayerState") ~= "Boarding" then
-				-- Advanced past boarding (e.g. the cutscene started) -- stop tracking.
 				state._boardingPlayers[p] = nil
 			end
 		end
 
-		-- Promote any eligible player who is still Idle into "Boarding" -- even
-		-- if the countdown is ALREADY running because someone else started it.
-		-- Each player must pass through Boarding so their own (per-player, client
-		-- side) tutorial advances goToPlane -> board. A late joiner who skipped
-		-- straight to the cutscene would get stuck on goToPlane (state never hit
-		-- "Boarding") with its panel hidden once they leave the Idle state.
 		for _, p in ipairs(eligible) do
 			if p:GetAttribute("PlayerState") == "Idle" then
 				p:SetAttribute("PlayerState", "Boarding")
@@ -371,9 +288,7 @@ RunService.Heartbeat:Connect(function()
 			end
 		end
 
-		-- Drive the shared countdown + plane billboard state.
 		if state.timer:isRunning() then
-			-- Cancel only if EVERY eligible player has left range.
 			if #eligible == 0 then
 				state.timer:cancel()
 				state.plane:SetAttribute(STATE_ATTR, "Idle")

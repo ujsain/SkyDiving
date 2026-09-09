@@ -1,12 +1,3 @@
---[[
-	LandingBonusEffect
-	Plays a coin burst from center screen + a big floating bonus text
-	when the landing multiplier awards coins.
-
-	Reuses the existing CoinCollectEffect for the flying coins
-	and adds a large "+500" label that scales up and fades out.
-]]
-
 local TweenService = game:GetService("TweenService")
 local Players      = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -22,19 +13,13 @@ local CoinCollectEffect = require(
 
 local LandingBonusEffect = {}
 
---------------------------------------------------------------------------------
--- Config
---------------------------------------------------------------------------------
-local BURST_COUNT     = 3     -- number of coin bursts
-local BURST_DELAY     = 0.15  -- seconds between bursts
+local BURST_COUNT     = 3
+local BURST_DELAY     = 0.15
 local TEXT_SIZE_START  = 24
 local TEXT_SIZE_PEAK   = 48
-local TEXT_HOLD        = 1.2  -- seconds the text stays visible
-local TEXT_FADE        = 0.5  -- fade out time
+local TEXT_HOLD        = 1.2
+local TEXT_FADE        = 0.5
 
---------------------------------------------------------------------------------
--- ScreenGui (created once)
---------------------------------------------------------------------------------
 local effectGui: ScreenGui = nil
 
 local function getGui(): ScreenGui
@@ -57,21 +42,17 @@ local function getScreenCenter(): Vector2
 	return Vector2.new(400, 300)
 end
 
---------------------------------------------------------------------------------
--- Big floating bonus text
---------------------------------------------------------------------------------
 local function showBonusText(amount: number, score: number)
 	local gui = getGui()
 	local center = getScreenCenter()
 
-	-- Pick color based on score tier
 	local color = Color3.fromRGB(80, 255, 80)
 	if score >= 100 then
-		color = Color3.fromRGB(255, 215, 0)   -- gold
+		color = Color3.fromRGB(255, 215, 0)
 	elseif score >= 70 then
-		color = Color3.fromRGB(100, 255, 120) -- bright green
+		color = Color3.fromRGB(100, 255, 120)
 	elseif score >= 40 then
-		color = Color3.fromRGB(255, 220, 80)  -- yellow
+		color = Color3.fromRGB(255, 220, 80)
 	end
 
 	local label = Instance.new("TextLabel")
@@ -88,7 +69,6 @@ local function showBonusText(amount: number, score: number)
 	label.TextTransparency = 0
 	label.Parent = gui
 
-	-- Scale up
 	local scaleUp = TweenService:Create(label, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
 		TextSize = TEXT_SIZE_PEAK,
 		Position = UDim2.fromOffset(center.X, center.Y + 120),
@@ -96,10 +76,8 @@ local function showBonusText(amount: number, score: number)
 	scaleUp:Play()
 	scaleUp.Completed:Wait()
 
-	-- Hold
 	task.wait(TEXT_HOLD)
 
-	-- Fade out + float up
 	local fadeOut = TweenService:Create(label, TweenInfo.new(TEXT_FADE, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
 		TextTransparency = 1,
 		TextStrokeTransparency = 1,
@@ -111,16 +89,10 @@ local function showBonusText(amount: number, score: number)
 	label:Destroy()
 end
 
---------------------------------------------------------------------------------
--- Public API
---------------------------------------------------------------------------------
-
---- Play the full landing bonus effect: coin bursts + floating text.
 function LandingBonusEffect.play(bonus: number, score: number)
 	task.spawn(function()
 		local center = getScreenCenter()
 
-		-- Fire multiple coin bursts for juiciness
 		local bursts = math.clamp(math.ceil(score / 30), 1, BURST_COUNT)
 		for i = 1, bursts do
 			local offset = Vector2.new(
@@ -133,7 +105,6 @@ function LandingBonusEffect.play(bonus: number, score: number)
 			end
 		end
 
-		-- Floating bonus text
 		showBonusText(bonus, score)
 	end)
 end

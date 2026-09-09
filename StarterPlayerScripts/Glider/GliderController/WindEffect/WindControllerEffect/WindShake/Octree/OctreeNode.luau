@@ -1,6 +1,3 @@
---- Basic node interacting with the octree
--- @classmod OctreeNode
-
 local OctreeNode = {ClassName = "OctreeNode"}
 OctreeNode.__index = OctreeNode
 
@@ -62,7 +59,6 @@ function OctreeNode:SetPosition(Position: Vector3)
 
 	local NewLowestRegion = self.Octree:GetOrCreateLowestSubRegion(PositionX, PositionY, PositionZ)
 	if self.CurrentLowestRegion then
-		-- OctreeRegionUtils_MoveNode(self.CurrentLowestRegion, NewLowestRegion, self)
 		local FromLowest = self.CurrentLowestRegion
 		if FromLowest.Depth ~= NewLowestRegion.Depth then
 			error("fromLowest.Depth ~= toLowest.Depth")
@@ -76,7 +72,6 @@ function OctreeNode:SetPosition(Position: Vector3)
 		local CurrentTo = NewLowestRegion
 
 		while CurrentFrom ~= CurrentTo do
-			-- remove from current
 			local CurrentFromNodes = CurrentFrom.Nodes
 			if not CurrentFromNodes[self] then
 				error("CurrentFrom.Nodes doesn't have a node here.")
@@ -91,7 +86,6 @@ function OctreeNode:SetPosition(Position: Vector3)
 			CurrentFromNodes[self] = nil
 			CurrentFrom.NodeCount = NodeCount
 
-			-- remove subregion!
 			local ParentIndex = CurrentFrom.ParentIndex
 			if NodeCount <= 0 and ParentIndex then
 				local Parent = CurrentFrom.Parent
@@ -154,7 +148,6 @@ function OctreeNode:Destroy()
 			Nodes[self] = nil
 			Current.NodeCount = NodeCount
 
-			-- remove subregion!
 			local Parent = Current.Parent
 			local ParentIndex = Current.ParentIndex
 			if NodeCount <= 0 and ParentIndex then

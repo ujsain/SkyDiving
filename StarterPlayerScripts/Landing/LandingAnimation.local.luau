@@ -27,7 +27,6 @@ local function playLandingAnimation(humanoid, animId)
 	track:Play()
 end
 
--- showLandingScore fires (score, label, color). score == 0 means missed/lost.
 showLandingScore.Event:Connect(function(score)
 	local character = player.Character
 	if not character then return end

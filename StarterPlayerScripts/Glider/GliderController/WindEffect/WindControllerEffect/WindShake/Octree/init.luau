@@ -1,8 +1,3 @@
---- Octree implementation
--- @classmod Octree
-
--- Original by Quenty, Optimized by howmanysmall
-
 local OctreeNode = require(script.OctreeNode)
 local OctreeRegionUtils = require(script.OctreeRegionUtils)
 
@@ -200,11 +195,11 @@ local function GetOrCreateRegion(self, PositionX: number, PositionY: number, Pos
 		Depth = 1;
 		LowerBounds = LowerBoundsArray;
 		NodeCount = 0;
-		Nodes = {}; -- [node] = true (contains subchild nodes too)
+		Nodes = {};
 		Parent = nil;
 		ParentIndex = nil;
 		Position = PositionArray;
-		Size = SizeArray; -- { sx, sy, sz }
+		Size = SizeArray;
 		SubRegions = {};
 		UpperBounds = UpperBoundsArray;
 	}
@@ -231,7 +226,6 @@ function Octree:GetOrCreateLowestSubRegion(PositionX: number, PositionY: number,
 		local SubRegions = Current.SubRegions
 		local Next = SubRegions[Index]
 
-		-- construct
 		if not Next then
 			local Size = Current.Size
 			local Multiplier = SUB_REGION_POSITION_OFFSET[Index]
@@ -253,20 +247,18 @@ function Octree:GetOrCreateLowestSubRegion(PositionX: number, PositionY: number,
 				Depth = Current and (Current.Depth + 1) or 1;
 				LowerBounds = LowerBoundsArray;
 				NodeCount = 0;
-				Nodes = {}; -- [node] = true (contains subchild nodes too)
+				Nodes = {};
 				Parent = Current;
 				ParentIndex = Index;
 				Position = PositionArray;
-				Size = SizeArray; -- { sx, sy, sz }
+				Size = SizeArray;
 				SubRegions = {};
 				UpperBounds = UpperBoundsArray;
 			}
 
-			-- Next = OctreeRegionUtils.CreateSubRegion(Current, Index)
 			SubRegions[Index] = Next
 		end
 
-		-- iterate
 		Current = Next
 	end
 

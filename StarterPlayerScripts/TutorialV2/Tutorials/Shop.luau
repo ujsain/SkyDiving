@@ -1,18 +1,3 @@
---[[
-	Shop tutorial (TutorialV2.Tutorials.Shop)
-	order = 4
-
-	Points the player at the glider shop once they can afford something
-	(>= 50 coins) while grounded (Idle). A hint panel ("Buy new glider to have
-	fun!") mirrors onto TutorialGui.Shop, but ONLY while GliderShopGUI is open
-	(the proximity script enables it when the player walks up to the shop).
-	Completes when they own a 2nd glider (fresh players own just "Umbrella") --
-	tied to actually buying, not merely visiting.
-
-	Replaces TutorialConfig.Shop + ArrowBehavior.targetResolvers.shop + the
-	minCoins / minGliders branches of TutorialController.
-]]--
-
 local Players           = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -33,7 +18,7 @@ local Shop = {
 local MIN_COINS    = 800
 local MIN_GLIDERS  = 2
 
-local PANEL_NAME = "Shop"   -- TutorialGui.Shop (dedicated hint frame, same look as PlaneUnlock)
+local PANEL_NAME = "Shop"
 local HINT_MSG   = "Buy new glider to have fun !"
 
 local function getCoins(): number
@@ -41,7 +26,6 @@ local function getCoins(): number
 	return (typeof(c) == "number") and c or 0
 end
 
--- OwnedGliders is a comma-separated string (default "Umbrella") -> fresh = 1.
 local function ownedGliderCount(): number
 	local raw = player:GetAttribute("OwnedGliders")
 	if typeof(raw) ~= "string" or raw == "" then return 1 end
@@ -50,7 +34,6 @@ local function ownedGliderCount(): number
 	return n
 end
 
--- Resolve the shop model -> a part to aim at. May yield (map stream-in).
 local function resolveShopTarget(isStale)
 	local shop = MapConfig.getShop()
 	local tries = 0
@@ -66,12 +49,6 @@ local function resolveShopTarget(isStale)
 	return shop
 end
 
---------------------------------------------------------------------------------
--- Hint mirror: show the "Buy new glider" panel ONLY while GliderShopGUI is open.
--- ProximityToggle sets GliderShopGUI.Enabled = true when the player walks up to
--- the shop and false once it slides closed, so .Enabled is the open signal.
--- Returns a teardown() so completion can disconnect + force-hide.
---------------------------------------------------------------------------------
 local function wireShopPanelMirror(ctx)
 	local playerGui = player:WaitForChild("PlayerGui")
 
@@ -89,7 +66,6 @@ local function wireShopPanelMirror(ctx)
 	end
 
 	task.spawn(function()
-		-- Wait for the shop GUI (cloned from StarterGui into PlayerGui at runtime).
 		local shopGui = playerGui:FindFirstChild("GliderShopGUI")
 		local tries = 0
 		while not shopGui and not ctx.isStale() and not tornDown and tries < 200 do
@@ -112,7 +88,7 @@ local function wireShopPanelMirror(ctx)
 		table.insert(ctx.bin, enabledConn)
 		table.insert(ctx.bin, function() hide() end)
 
-		reconcile()  -- sync to current state (shop may already be open)
+		reconcile()
 	end)
 
 	return function() teardown() end
@@ -136,8 +112,6 @@ function Shop.run(ctx)
 		ctx.finish()
 	end
 
-	-- Already satisfied on load (returning player already owns enough gliders)?
-	-- Complete silently instead of flashing a dead arrow.
 	if ownedGliderCount() >= MIN_GLIDERS then
 		complete()
 		return
@@ -153,7 +127,6 @@ function Shop.run(ctx)
 			task.spawn(function()
 				local target = resolveShopTarget(ctx.isStale)
 				if ctx.isStale() or advanced then return end
-				-- Re-check active in case state changed while resolving.
 				if not isActive() then return end
 				if target then Beam.show(target) end
 			end)
@@ -179,7 +152,6 @@ function Shop.run(ctx)
 		end
 	end))
 
-	-- Panel is gated purely on the shop UI being open, independent of the arrow.
 	teardownPanel = wireShopPanelMirror(ctx)
 
 	evaluateActive()

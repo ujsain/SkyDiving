@@ -1,17 +1,14 @@
--- SpeedLineEffect (ModuleScript in ReplicatedStorage)
 local RunService = game:GetService("RunService")
 local Players = game:GetService("Players")
 
 local SpeedLineEffect = {}
 
--- Configurable values
-local StartRate = 10       -- rate when dive starts
-local MaxRate = 1500        -- rate cap
-local StepAmount = 10       -- how much to add each step
-local StepInterval = 0.3    -- seconds between each bump
+local StartRate = 10
+local MaxRate = 1500
+local StepAmount = 10
+local StepInterval = 0.3
 local Offset = 10
 
--- Internal state
 local connection = nil
 local currentRate = StartRate
 local lastStepTime = 0
@@ -37,7 +34,6 @@ function SpeedLineEffect.Start()
 
 		Speedlines.CFrame = Camera.CFrame + Camera.CFrame.LookVector * (Offset / (Camera.FieldOfView / 70))
 
-		-- Step up every StepInterval seconds
 		if tick() - lastStepTime >= StepInterval and currentRate < MaxRate then
 			currentRate = math.min(currentRate + StepAmount, MaxRate)
 			lastStepTime = tick()

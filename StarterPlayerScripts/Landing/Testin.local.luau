@@ -1,13 +1,6 @@
--- Testin
--- Quick debug harness for LandingDetector.
--- Every Heartbeat, blockcasts down from the player's feet (via the shared
--- LandingDetector) and prints whatever Part is below -- but ONLY when the
--- result changes, so the output log doesn't get spammed every frame.
-
 local Players    = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
--- Carry the same detector the real scoring uses.
 local LandingDetector = require(
 	script.Parent
 		:WaitForChild("LandingScoreClient")
@@ -25,10 +18,6 @@ RunService.Heartbeat:Connect(function()
 
 	local hit = LandingDetector.detect(character)
 	local part = hit and hit.part or nil
-
-	-- Only log on change, so the output log doesn't get spammed every frame.
---	if part == lastPart then return end
-	--lastPart = part
 
 	if hit then
 		local score = hit.part:GetAttribute("Score")

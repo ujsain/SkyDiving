@@ -1,14 +1,3 @@
---[[
-	LoadingHandler (ReplicatedFirst)
-	Shows a loading screen while the map + assets load.
-	Flow:
-		1. Remove default Roblox loading screen
-		2. Show custom loading screen
-		3. Wait for __ActiveMap to appear in Workspace (server replication)
-		4. Preload assets (meshes, textures, sounds) with progress bar
-		5. Fade out loading screen
-]]
-
 local ContentProvider   = game:GetService("ContentProvider")
 local Players           = game:GetService("Players")
 local ReplicatedFirst   = game:GetService("ReplicatedFirst")
@@ -17,20 +6,16 @@ local TweenService      = game:GetService("TweenService")
 
 local EventHub  = require(ReplicatedStorage:WaitForChild("EventHub"))
 
--- Listen for server confirmation that we're staying in this place.
--- Set up early so we don't miss the fire if ProfileReady is fast.
 local stayHere = false
 EventHub.StayHere.OnClientEvent:Connect(function()
 	stayHere = true
 end)
 
--- Remove Roblox default loading screen
 ReplicatedFirst:RemoveDefaultLoadingScreen()
 
 local player    = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 
--- Clone our loading screen into PlayerGui so it renders
 local loadingGui = ReplicatedFirst:WaitForChild("LoadingScreen"):Clone()
 loadingGui.Parent = playerGui
 
@@ -41,9 +26,6 @@ local barTrack  = container:WaitForChild("BarTrack")
 local barFill   = barTrack:WaitForChild("BarFill")
 local pct       = container:WaitForChild("Percentage")
 
----------------------------------------------------------------------------
--- Helpers
----------------------------------------------------------------------------
 local function setProgress(fraction, text)
 	fraction = math.clamp(fraction, 0, 1)
 	barFill.Size = UDim2.new(fraction, 0, 1, 0)
@@ -66,7 +48,6 @@ local function fadeOut()
 		{ BackgroundTransparency = 1 }
 	)
 
-	-- Fade all text + bar
 	for _, desc in ipairs(container:GetDescendants()) do
 		if desc:IsA("TextLabel") then
 			TweenService:Create(desc, TweenInfo.new(0.6), { TextTransparency = 1 }):Play()
@@ -81,11 +62,6 @@ local function fadeOut()
 	loadingGui:Destroy()
 end
 
----------------------------------------------------------------------------
--- Loading sequence
----------------------------------------------------------------------------
-
--- Phase 1: Wait for map to replicate from server
 local MINIMUM_DISPLAY_TIME = 0.1
 local loadStartTime = tick()
 
@@ -100,14 +76,12 @@ if not mapRoot then
 	return
 end
 
--- Phase 2: Preload assets
 setProgress(0.1, "Loading assets...")
 
 local descendants = mapRoot:GetDescendants()
 local total = #descendants
 local loaded = 0
 
--- Preload with progress callback
 ContentProvider:PreloadAsync(descendants, function(assetId, assetFetchStatus)
 	loaded += 1
 	local fraction = 0.1 + (loaded / total) * 0.80
@@ -116,7 +90,6 @@ end)
 
 setProgress(0.92, "Preparing world...")
 
--- Ensure the screen shows for at least MINIMUM_DISPLAY_TIME
 local elapsed = tick() - loadStartTime
 if elapsed < MINIMUM_DISPLAY_TIME then
 	local remaining = MINIMUM_DISPLAY_TIME - elapsed
@@ -129,7 +102,6 @@ if elapsed < MINIMUM_DISPLAY_TIME then
 	task.wait(remaining)
 end
 
--- Phase 3: Wait for server to confirm we're staying before revealing the map
 setProgress(1, "Ready!")
 if not stayHere then
 	status.Text = "Entering world..."

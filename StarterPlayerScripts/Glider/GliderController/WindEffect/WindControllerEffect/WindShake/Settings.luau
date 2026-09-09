@@ -9,8 +9,6 @@ local SettingTypes = {
 function Settings.new(object, base)
 	local inst = table.create(3)
 
-	-- Initial settings
-
 	local WindPower = object:GetAttribute("WindPower")
 	local WindSpeed = object:GetAttribute("WindSpeed")
 	local WindDirection = object:GetAttribute("WindDirection")
@@ -18,8 +16,6 @@ function Settings.new(object, base)
 	inst.WindPower = typeof(WindPower) == SettingTypes.WindPower and WindPower or base.WindPower
 	inst.WindSpeed = typeof(WindSpeed) == SettingTypes.WindSpeed and WindSpeed or base.WindSpeed
 	inst.WindDirection = typeof(WindDirection) == SettingTypes.WindDirection and WindDirection or base.WindDirection
-
-	-- Update settings on event
 
 	local PowerConnection = object:GetAttributeChangedSignal("WindPower"):Connect(function()
 		WindPower = object:GetAttribute("WindPower")
@@ -35,8 +31,6 @@ function Settings.new(object, base)
 		WindDirection = object:GetAttribute("WindDirection")
 		inst.WindDirection = typeof(WindDirection) == SettingTypes.WindDirection and WindDirection or base.WindDirection
 	end)
-
-	-- Cleanup function for when shake is removed or object is unloaded
 
 	function inst:Destroy()
 		PowerConnection:Disconnect()

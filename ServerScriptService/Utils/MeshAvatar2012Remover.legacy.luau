@@ -4,8 +4,7 @@ local function fixCharacter(character)
 	local humanoid = character:WaitForChild("Humanoid")
 
 	if humanoid.RigType == Enum.HumanoidRigType.R6 then
-		-- R6 fix: delete CharacterMesh overlays so it's fully blocky
-		task.wait(0.1) -- small delay so meshes have time to load in
+		task.wait(0.1)
 
 		for _, child in character:GetDescendants() do
 			if child:IsA("CharacterMesh") then
@@ -13,7 +12,6 @@ local function fixCharacter(character)
 			end
 		end
 
-		-- catch any CharacterMesh added later (accessories, late-loading parts)
 		character.DescendantAdded:Connect(function(descendant)
 			if descendant:IsA("CharacterMesh") then
 				descendant:Destroy()
@@ -21,7 +19,6 @@ local function fixCharacter(character)
 		end)
 
 	elseif humanoid.RigType == Enum.HumanoidRigType.R15 then
-		-- R15 fix: clear body package mesh IDs to get default blocky parts
 		local description = humanoid:GetAppliedDescription()
 
 		description.LeftArm = 0
@@ -31,7 +28,6 @@ local function fixCharacter(character)
 		description.Torso = 0
 		description.Head = 0
 
-		-- normalize proportions so hands/feet aren't oversized
 		description.HeightScale = 1
 		description.WidthScale = 1
 		description.DepthScale = 1
@@ -46,13 +42,11 @@ end
 local function onPlayerAdded(player)
 	player.CharacterAppearanceLoaded:Connect(fixCharacter)
 
-	-- if the character already exists when this script connects, fix it now
 	if player.Character then
 		fixCharacter(player.Character)
 	end
 end
 
--- handle players already in the game (important for Studio testing)
 for _, player in Players:GetPlayers() do
 	onPlayerAdded(player)
 end

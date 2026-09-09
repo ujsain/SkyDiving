@@ -1,17 +1,3 @@
---[[
-	EggHatch tutorial (TutorialV2.Tutorials.EggHatch)
-	order = 5
-
-	Arrow at the Basic Egg once the player can afford to hatch (>= 10 coins)
-	while grounded. ALSO mirrors a hint panel onto the egg-hatch GUI while the
-	hatch frame is open (folded in from the old standalone EggHatchHint).
-	Completes when the player actually hatches -- EggController now fires the
-	EggHatched bindable on a hatchResult (added as part of this refactor).
-
-	Replaces TutorialConfig.EggHatch + ArrowBehavior.targetResolvers.basicEgg
-	+ EggHatchHint.
-]]--
-
 local Players            = game:GetService("Players")
 local ReplicatedStorage  = game:GetService("ReplicatedStorage")
 local CollectionService  = game:GetService("CollectionService")
@@ -38,7 +24,6 @@ local function getCoins(): number
 	return (typeof(c) == "number") and c or 0
 end
 
--- Resolve the Basic Egg (tagged "Egg", matching EggId), or first tagged egg.
 local function resolveEggTarget(isStale)
 	local function pick()
 		local fallback
@@ -67,20 +52,11 @@ local function resolveEggTarget(isStale)
 	return egg
 end
 
---------------------------------------------------------------------------------
--- EggHatch GUI hint mirror (was EggHatchHint). Shows a hint panel on the
--- TutorialGui.EggHatch.RightPanel while the egg-hatch frame is open.
---
--- Returns a `teardown()` function: disconnects the Visible listener and force-
--- hides the panel. Call it the moment the tutorial completes -- otherwise the
--- listener (which lives in ctx.bin until respawn) keeps re-showing the panel
--- every time the hatch frame opens, leaving it stuck on permanently.
---------------------------------------------------------------------------------
 local function wireHintMirror(ctx)
 	local playerGui = player:WaitForChild("PlayerGui")
 
-	local visibleConn      -- the mainFrame Visible listener
-	local hideFn           -- force-hide closure (set once GUIs resolve)
+	local visibleConn
+	local hideFn
 	local tornDown = false
 
 	local function teardown()
@@ -92,8 +68,6 @@ local function wireHintMirror(ctx)
 		if hideFn then hideFn() end
 	end
 
-	-- These GUIs may not be present immediately; resolve in a task and bail if
-	-- we go stale.
 	task.spawn(function()
 		local function waitForDescendant(name)
 			local found = playerGui:FindFirstChild(name, true)
@@ -128,7 +102,6 @@ local function wireHintMirror(ctx)
 		hideFn = hide
 
 		local function reconcile()
-			-- Once torn down (tutorial complete) or stale (respawn), never show again.
 			if tornDown or ctx.isStale() then
 				hide()
 				return
@@ -142,12 +115,10 @@ local function wireHintMirror(ctx)
 			end
 		end
 
-		-- If teardown already ran while we were resolving, just hide and stop.
 		if tornDown then hide() return end
 
 		visibleConn = mainFrame:GetPropertyChangedSignal("Visible"):Connect(reconcile)
 		table.insert(ctx.bin, visibleConn)
-		-- Also hide on respawn teardown.
 		table.insert(ctx.bin, function() hide() end)
 
 		hide()
@@ -164,13 +135,13 @@ function EggHatch.run(ctx)
 	end
 
 	local advanced = false
-	local teardownHint   -- set by wireHintMirror below
+	local teardownHint
 
 	local function complete()
 		if advanced then return end
 		advanced = true
 		Beam.hide()
-		if teardownHint then teardownHint() end   -- hide + disconnect the hint mirror
+		if teardownHint then teardownHint() end
 		ctx.reportStep("hatchBasicEgg")
 		ctx.finish()
 	end
@@ -202,8 +173,6 @@ function EggHatch.run(ctx)
 		evaluateActive()
 	end))
 
-	-- Completion: the new EggHatched bindable (fired by EggController on a
-	-- successful hatchResult).
 	table.insert(ctx.bin, EventHub.EggHatched.Event:Connect(function()
 		if ctx.isStale() then return end
 		complete()

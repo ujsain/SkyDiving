@@ -1,29 +1,3 @@
---[[
-	CameraRotator (TutorialV2.Tutorials.Skydive.CameraRotator)
-
-	Ported from the old SkyDiveTutorialCameraEffect.CameraRotatorTowardsTarget.
-	During freefall, gently turns the camera to face the landing podium without
-	stealing control -- any camera or movement input cancels the auto-face until
-	the player goes hands-off again.
-
-	DIFFERENCE FROM OLD: the old version had its own init() that connected to
-	playerStartedFalling/Gliding/Landed AND gated itself on the
-	Tutorial_Skydive_Done attribute. Here the Skydive tutorial module owns the
-	lifecycle: it calls start()/stop() directly and only while the Skydive
-	tutorial is actually the active (incomplete) tutorial, so the attribute gate
-	is no longer needed.
-
-	API:
-	  CameraRotator.start()
-	  CameraRotator.stop()
-
-	SAFETY GATE: start() is a no-op once the player has finished the Skydive
-	tutorial (Tutorial_Skydive_Done attribute == true). The Skydive module only
-	calls start() while the tutorial is active anyway, but this guard makes the
-	rotator correct by construction regardless of caller -- so it can never
-	hijack the camera on a post-tutorial freefall.
-]]--
-
 local Players           = game:GetService("Players")
 local RunService        = game:GetService("RunService")
 local UserInputService  = game:GetService("UserInputService")
@@ -34,7 +8,6 @@ local LandingZone = require(ReplicatedStorage:WaitForChild("LandingZone"))
 local player = Players.LocalPlayer
 local camera = workspace.CurrentCamera
 
--- Tunables (identical to the old module)
 local FOCUS_HEIGHT   = 2
 local DEFAULT_DIST   = 14
 local MIN_DIST       = 8
@@ -55,8 +28,6 @@ local RENDER_PRIORITY = Enum.RenderPriority.Camera.Value + 1
 
 local CameraRotator = {}
 
--- Once the whole Skydive tutorial is done, the camera assist retires for good.
--- A nil/absent attribute (new player, mid-tutorial) counts as "still active".
 local GATE_ATTR = "Tutorial_Skydive_Done"
 local function skydiveTutorialActive(): boolean
 	return player:GetAttribute(GATE_ATTR) ~= true
@@ -192,7 +163,7 @@ end
 
 function CameraRotator.start()
 	if running then return end
-	if not skydiveTutorialActive() then return end   -- retired: leave camera alone
+	if not skydiveTutorialActive() then return end
 
 	local hrp = getParts()
 	if not hrp then return end

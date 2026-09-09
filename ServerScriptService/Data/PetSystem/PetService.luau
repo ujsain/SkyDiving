@@ -1,13 +1,3 @@
---[[
-	PetService  (ServerScriptService.Data.PetSystem.PetService)
-
-	Server-authoritative CRUD for the pet inventory.
-	  - AddPet / RemovePet           — inventory mutations
-	  - EquipPet / UnequipPet        — toggle pets in world
-	  - SpawnPetModel / DespawnPet   — clone/remove 3D models
-	  - GetPets                      — full inventory snapshot
-]]
-
 local Players            = game:GetService("Players")
 local ReplicatedStorage  = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -19,10 +9,6 @@ local EventHub    = require(ReplicatedStorage.EventHub)
 local MultiplierService = require(ServerScriptService.Data.PetSystem.MultiplierService)
 
 local PetService = {}
-
---------------------------------------------------------------------------------
--- Helpers
---------------------------------------------------------------------------------
 
 local function getProfile(player: Player)
 	return DataManager.GetProfile(player)
@@ -38,11 +24,6 @@ local function petCount(profile): number
 	for _ in profile.Data.Pets do n += 1 end
 	return n
 end
-
---------------------------------------------------------------------------------
--- 3D Model spawning
--- Player_Pets folder is created at runtime — do NOT place it manually in Studio.
---------------------------------------------------------------------------------
 
 local playerPetsFolder = workspace:FindFirstChild("Player_Pets")
 if not playerPetsFolder then
@@ -77,7 +58,6 @@ function PetService.SpawnPetModel(player: Player, petUID: string, defId: string)
 	local clone = srcModel:Clone()
 	clone.Name = petUID
 
-	-- Scale up fused pets: bigger model for higher multiplier
 	local profile = getProfile(player)
 	if profile then
 		local petData = profile.Data.Pets[petUID]
@@ -109,10 +89,6 @@ function PetService.DespawnAll(player: Player)
 	local folder = playerPetsFolder:FindFirstChild(player.Name)
 	if folder then folder:Destroy() end
 end
-
---------------------------------------------------------------------------------
--- Inventory CRUD
---------------------------------------------------------------------------------
 
 function PetService.AddPet(player: Player, defId: string): string?
 	local profile = getProfile(player)
@@ -194,10 +170,6 @@ function PetService.GetPets(player: Player)
 	return profile.Data.Pets, profile.Data.EquippedPets
 end
 
---------------------------------------------------------------------------------
--- Respawn equipped pets on character load
---------------------------------------------------------------------------------
-
 local function onCharacterAdded(player: Player)
 	local profile = getProfile(player)
 	if not profile then return end
@@ -209,10 +181,6 @@ local function onCharacterAdded(player: Player)
 		end
 	end
 end
-
---------------------------------------------------------------------------------
--- Init
---------------------------------------------------------------------------------
 
 function PetService.Init()
 	EventHub.PetRemote.OnServerEvent:Connect(function(player, action, ...)

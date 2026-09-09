@@ -1,7 +1,3 @@
---[[
-	EggService  (ServerScriptService.Data.PetSystem.EggService)
-]]
-
 local ServerScriptService = game:GetService("ServerScriptService")
 local ReplicatedStorage   = game:GetService("ReplicatedStorage")
 local CollectionService   = game:GetService("CollectionService")
@@ -18,10 +14,8 @@ local EggService = {}
 
 local eggRegistry: { [string]: any } = {}
 
--- Live connections keeping each egg's PriceLabel in sync with its Price value.
 local priceConns: { [Instance]: RBXScriptConnection } = {}
 
--- Find the egg's PriceLabel (Egg > EggGUI > PriceLabel) and write the formatted price.
 local function updatePriceLabel(obj: Instance, price: number)
 	local label = obj:FindFirstChild("PriceLabel", true)
 	if label and (label:IsA("TextLabel") or label:IsA("TextButton")) then
@@ -50,8 +44,6 @@ local function registerEgg(obj)
 		Currency  = currencyVal and currencyVal.Value or "Coins",
 		LootTable = lootTable,
 	}
-	-- Drive the in-world PriceLabel from the Price value (was set manually before),
-	-- and keep it (plus the hatch cost) live if the Price value is edited at runtime.
 	updatePriceLabel(obj, priceVal.Value)
 	if priceConns[obj] then priceConns[obj]:Disconnect() end
 	priceConns[obj] = priceVal:GetPropertyChangedSignal("Value"):Connect(function()
@@ -156,11 +148,9 @@ function EggService.GetEggInfo(eggId: string)
 end
 
 function EggService.Init()
-	-- Register any eggs already tagged
 	for _, obj in CollectionService:GetTagged("Egg") do
 		registerEgg(obj)
 	end
-	-- Auto-register eggs that appear later (e.g. map load)
 	CollectionService:GetInstanceAddedSignal("Egg"):Connect(registerEgg)
 	CollectionService:GetInstanceRemovedSignal("Egg"):Connect(unregisterEgg)
 

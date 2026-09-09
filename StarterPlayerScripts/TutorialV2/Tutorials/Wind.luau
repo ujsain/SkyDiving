@@ -1,11 +1,3 @@
---[[
-	Wind tutorial (TutorialV2.Tutorials.Wind)
-	order = 3
-
-	One step: while gliding, a panel tells the player to steer against the wind.
-	Completes when they land. Replaces TutorialConfig.Wind.
-]]--
-
 local Players = game:GetService("Players")
 local player  = Players.LocalPlayer
 

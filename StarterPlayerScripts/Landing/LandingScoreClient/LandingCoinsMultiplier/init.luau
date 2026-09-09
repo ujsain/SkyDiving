@@ -1,8 +1,3 @@
---[[
-	LandingCoinsMultiplier
-	On landing, awards bonus = (landingScore × ringCoinValue) / 10.
-]]
-
 local Players          = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 

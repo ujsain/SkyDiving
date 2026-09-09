@@ -1,21 +1,3 @@
---[[
-	Skydive tutorial (TutorialV2.Tutorials.Skydive)
-	order = 1
-
-	The full skydive onboarding: go to plane -> board -> cutscene -> skydiving
-	-> gliding -> land. Self-contained -- it owns its panel routing, its plane
-	arrow, its landing-feedback message, the plane-available gate, and the
-	freefall camera takeover (CameraRotator child module).
-
-	Replaces, from the OLD system:
-	  - TutorialConfig.Skydive (the data)
-	  - the Skydive-specific branches of TutorialController.isActive / showStep
-	    (planeAvailable gate, msgBad landing feedback)
-	  - PanelView's "skydiving uses the right panel" hardcode
-	  - ArrowBehavior.targetResolvers.plane and .teleport
-	  - SkyDiveTutorialCameraEffect (camera takeover lifecycle)
-]]--
-
 local Players           = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -36,9 +18,6 @@ local Skydive = {
 	steps = { "goToPlane", "board", "cutscene", "skydiving", "gliding", "land" },
 }
 
---------------------------------------------------------------------------------
--- Step definitions (was TutorialConfig.Skydive). Plain data, local to this file.
---------------------------------------------------------------------------------
 local STEPS = {
 	{
 		id = "goToPlane",
@@ -84,7 +63,7 @@ local STEPS = {
 		panel = "bottom",
 		arrow = "teleport",
 		activeState = "Landed",
-		completeLeftState = "Landed",   -- done when LEAVING Landed
+		completeLeftState = "Landed",
 	},
 }
 
@@ -95,19 +74,12 @@ local function stepById(id)
 	return nil
 end
 
---------------------------------------------------------------------------------
--- Landing feedback (was TutorialController.lastLandingScore + playerMissedLanding)
---------------------------------------------------------------------------------
 local lastLandingScore: number? = nil
 
 local function playerMissedLanding(): boolean
 	return lastLandingScore == 0
 end
 
---------------------------------------------------------------------------------
--- Arrow target resolvers (was ArrowBehavior.getPlaneModel + targetResolvers).
--- These may yield, so callers run them in a task and re-check ctx.isStale().
---------------------------------------------------------------------------------
 local function getPlaneModel(): Instance?
 	local mapRoot = workspace:FindFirstChild("__ActiveMap")
 	if not mapRoot then return nil end
@@ -116,7 +88,7 @@ end
 
 local function isPlaneAvailable(): boolean
 	local plane = getPlaneModel()
-	if not plane then return true end   -- fail OPEN
+	if not plane then return true end
 	return plane:GetAttribute(PlaneConfig.PLANE_STATE_ATTR) ~= "InAir"
 end
 
@@ -131,7 +103,6 @@ local function resolvePlaneTarget(isStale)
 		end
 		model = mapRoot:FindFirstChild("Eagle Plane", true)
 		if not model then
-			-- Wait for it to stream in, but give up if we go stale (respawn).
 			local tries = 0
 			while not model and not isStale() and tries < 100 do
 				task.wait(0.1)
@@ -156,14 +127,7 @@ local function resolveTeleportTarget(): BasePart?
 	return nil
 end
 
---------------------------------------------------------------------------------
--- run
---------------------------------------------------------------------------------
 function Skydive.run(ctx)
-	-- Landing score caching, scoped to this run. showLandingScore fires the
-	-- instant the player touches down (score 0 == missed) BEFORE PlayerState
-	-- flips to "Landed", so the value is cached by the time the land panel
-	-- paints. Cleared at the start of each dive.
 	table.insert(ctx.bin, EventHub.showLandingScore.Event:Connect(function(score)
 		lastLandingScore = score
 	end))
@@ -171,9 +135,6 @@ function Skydive.run(ctx)
 		lastLandingScore = nil
 	end))
 
-	-- Camera takeover lifecycle (was SkyDiveTutorialCameraEffect.init). Only
-	-- runs while THIS tutorial is active, which is exactly "skydive tutorial
-	-- incomplete" -- so the old Tutorial_Skydive_Done gate is unnecessary.
 	table.insert(ctx.bin, EventHub.playerStartedFalling.Event:Connect(function()
 		if ctx.isStale() then return end
 		CameraRotator.start()
@@ -184,13 +145,10 @@ function Skydive.run(ctx)
 	table.insert(ctx.bin, EventHub.playerLanded.Event:Connect(function()
 		CameraRotator.stop()
 	end))
-	-- Ensure the camera is released if this tutorial is torn down mid-dive
-	-- (respawn): the host empties the bin, so register stop() as a teardown fn.
 	table.insert(ctx.bin, function()
 		CameraRotator.stop()
 	end)
 
-	-- Resume: first step not saved done.
 	local startIndex = 1
 	while startIndex <= #STEPS and ctx.saved.steps[STEPS[startIndex].id] do
 		startIndex += 1
@@ -212,7 +170,7 @@ function Skydive.run(ctx)
 		end
 
 		local advanced = false
-		local stepConns = {}   -- connections specific to THIS step (cleared on advance)
+		local stepConns = {}
 
 		local function disconnectStep()
 			for _, c in ipairs(stepConns) do c:Disconnect() end
@@ -221,7 +179,7 @@ function Skydive.run(ctx)
 
 		local function bindStep(conn)
 			table.insert(stepConns, conn)
-			table.insert(ctx.bin, conn)   -- also bin it so respawn cleans it up
+			table.insert(ctx.bin, conn)
 		end
 
 		local function resolveMessage()
@@ -275,7 +233,6 @@ function Skydive.run(ctx)
 			activateStep(index + 1)
 		end
 
-		-- PlayerState drives both activeOn and completion.
 		bindStep(player:GetAttributeChangedSignal("PlayerState"):Connect(function()
 			if ctx.isStale() then return end
 			local s = player:GetAttribute("PlayerState")
@@ -287,8 +244,6 @@ function Skydive.run(ctx)
 			end
 		end))
 
-		-- planeAvailable: the plane's own state can change without PlayerState
-		-- changing (another player launches it), so watch the plane too.
 		if step.planeAvailable then
 			task.spawn(function()
 				local plane = getPlaneModel()

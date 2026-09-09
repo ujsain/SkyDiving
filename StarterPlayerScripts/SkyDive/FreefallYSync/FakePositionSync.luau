@@ -6,8 +6,8 @@ local FakeSync = {}
 local idSet = {}
 local bound = false
 local originalC0 = {}
-local flaggedChars = {} -- chars currently tagged with FreefallFaked
-local _diagT = 0 -- SKYDIAG throttle
+local flaggedChars = {}
+local _diagT = 0
 
 local function getRootJoint(character)
 	local lt = character:FindFirstChild("LowerTorso")
@@ -25,7 +25,7 @@ local function onRender()
 
 	local myY = myHRP.Position.Y
 
-	local logNow = (os.clock() - _diagT) >= 0.5 -- SKYDIAG
+	local logNow = (os.clock() - _diagT) >= 0.5
 	if logNow then _diagT = os.clock() end
 
 	for _, other in ipairs(Players:GetPlayers()) do
@@ -45,21 +45,15 @@ local function onRender()
 		end
 
 		local deltaY = myY - hrp.Position.Y
-		-- deltaY is a WORLD-Y gap, but C0's position lives in HRP-local space.
-		-- During freefall the HRP is pitched/rolled (SkydiveOrientation), so a
-		-- raw local-Y push lands off-vertical. Rotate the world offset into the
-		-- HRP's frame so the body always shifts true world-vertical.
 		local localShift = hrp.CFrame:VectorToObjectSpace(Vector3.new(0, deltaY, 0))
 		joint.C0 = originalC0[joint] + localShift
 
-		-- Tell Pet_Follower to re-apply the same world-Y offset to this
-		-- player's pets. Purely a flag; does not affect body rendering.
 		if not flaggedChars[char] then
 			char:SetAttribute("FreefallFaked", true)
 			flaggedChars[char] = true
 		end
 
-		if logNow then -- SKYDIAG
+		if logNow then
 			local bodyY = joint.Part1 and joint.Part1.Position.Y or -999
 			print(string.format("[SKYDIAG][CLIENT:%s][FAKE] other=%s myY=%.2f theirHRP.Y=%.2f deltaY=%.2f hrpUpY=%.3f bodyY=%.2f", localPlayer.Name, other.Name, myY, hrp.Position.Y, deltaY, hrp.CFrame.UpVector.Y, bodyY))
 		end
@@ -85,7 +79,6 @@ function FakeSync.StopFaking()
 	end
 	originalC0 = {}
 
-	-- Clear the pet-sync flag on every character we tagged.
 	for char in pairs(flaggedChars) do
 		if char and char.Parent then
 			char:SetAttribute("FreefallFaked", nil)

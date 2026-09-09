@@ -1,11 +1,3 @@
---[[
-	PetRarity  (ReplicatedStorage.PetSystem.PetRarity)
-
-	Shared rarity tiers and colors used across the pet system.
-	Single source of truth — edit here, every UI picks it up.
-	Rarity is a string key: "Legendary", "Epic", "Rare", "Uncommon", "Common".
-]]
-
 local PetRarity = {}
 
 PetRarity.GREEN = Color3.fromRGB(50, 180, 80)
@@ -19,7 +11,6 @@ PetRarity.TIERS = {
 	Common    = { Color = Color3.fromRGB(255, 150, 30), BackImageId = "rbxassetid://102892563484180" },
 }
 
--- Ordered list for any UI that needs to iterate by rank
 PetRarity.TIER_ORDER = { "Legendary", "Epic", "Rare", "Uncommon", "Common" }
 
 local DEFAULT_COLOR = Color3.fromRGB(255, 150, 30)

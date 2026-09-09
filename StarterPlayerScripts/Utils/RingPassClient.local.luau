@@ -1,14 +1,3 @@
---[[
-	RingPassClient
-	Client-side ring detection for instant feedback.
-	Ring UI shows coin value based on equipped glider's multiplier.
-
-	TUTORIAL GATE: rings are hidden + non-collectible for THIS player until
-	the basic Skydive tutorial is complete (attribute Tutorial_Skydive_Done).
-	Hiding is purely local (LocalTransparencyModifier + BillboardGui.Enabled),
-	so other players are unaffected — multiplayer-safe.
-]]--
-
 local CollectionService = game:GetService("CollectionService")
 local Players           = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -25,10 +14,8 @@ local COOLDOWN = 2
 local cooldowns: { [Model]: boolean } = {}
 local allRings: { Model } = {}
 
--- The attribute that ungates rings for this player.
 local GATE_ATTR = "Tutorial_Skydive_Done"
 
---- True when rings should be visible + collectible for this player.
 local function ringsEnabled(): boolean
 	return player:GetAttribute(GATE_ATTR) == true
 end
@@ -59,14 +46,9 @@ local function updateAllRingUIs()
 	end
 end
 
---------------------------------------------------------------------------------
--- Visibility gate (local-only; does not replicate to other players)
---------------------------------------------------------------------------------
---- Show/hide a single ring's visuals for this client.
 local function applyVisibility(ringModel: Model, visible: boolean)
 	local mesh = ringModel:FindFirstChild("Ring")
 	if mesh and mesh:IsA("BasePart") then
-		-- LocalTransparencyModifier is render-only and non-replicating.
 		mesh.LocalTransparencyModifier = visible and 0 or 1
 	end
 	local anchor = ringModel:FindFirstChild("CoinUIAnchor")
@@ -76,7 +58,6 @@ local function applyVisibility(ringModel: Model, visible: boolean)
 	end
 end
 
---- Re-apply the gate to every tracked ring (called when the gate flips).
 local function refreshAllVisibility()
 	local visible = ringsEnabled()
 	for _, ring in allRings do
@@ -84,7 +65,6 @@ local function refreshAllVisibility()
 	end
 end
 
--- React live: when the tutorial completes mid-session, rings pop in at once.
 player:GetAttributeChangedSignal(GATE_ATTR):Connect(refreshAllVisibility)
 
 player:GetAttributeChangedSignal("CurrentGlider"):Connect(function()
@@ -95,10 +75,8 @@ player:GetAttributeChangedSignal("PetMultiplier"):Connect(function()
 	updateAllRingUIs()
 end)
 
--- Connect Touched on a detector part
 local function connectDetector(ringModel: Model, detector: BasePart)
 	detector.Touched:Connect(function(hit)
-		-- Gated off: ring is invisible for this player, so no collection.
 		if not ringsEnabled() then return end
 		local character = player.Character
 		if not character then return end
@@ -110,7 +88,6 @@ local function connectDetector(ringModel: Model, detector: BasePart)
 		local amount = getRingCoinValue()
 		CoinController.PredictAdd(amount, "RingPass")
 		EventHub.CoinRemote:FireServer("RingPass", ringModel.Name)
-		-- Local signal for the Rings tutorial (completeOn = { event = "ringPassed" }).
 		EventHub.ringPassed:Fire(ringModel)
 
 		task.delay(COOLDOWN, function()
@@ -131,12 +108,10 @@ local function setupRing(ringModel: Model)
 
 		table.insert(allRings, ringModel)
 		updateRingUI(ringModel)
-		applyVisibility(ringModel, ringsEnabled())  -- gate this ring on setup
+		applyVisibility(ringModel, ringsEnabled())
 
-		-- Connect Touched on current detector
 		connectDetector(ringModel, detector)
 
-		-- When children stream back in, reconnect
 		ringModel.ChildAdded:Connect(function(child)
 			if child.Name == "CoinUIAnchor" then
 				updateRingUI(ringModel)

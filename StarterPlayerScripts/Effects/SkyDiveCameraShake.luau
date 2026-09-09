@@ -1,9 +1,3 @@
--- SkyDiveCameraShake.lua
--- ModuleScript -- place inside ReplicatedStorage (or wherever you prefer)
--- Uses Humanoid.CameraOffset so it doesn't fight the player's camera controls.
--- Uses Perlin noise (math.noise) for an organic, wind-buffet feel instead of
--- pure sine waves which can feel too "clean" for skydiving.
-
 local CameraShakeModule = {}
 local RunService = game:GetService("RunService")
 local Players    = game:GetService("Players")
@@ -11,42 +5,25 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local altitudeConfig = require(ReplicatedStorage.Config.AltitudeConfig)
 local localPlayer = Players.LocalPlayer
 
--- =========================================================
--- TUNABLE SETTINGS
--- =========================================================
--- Subtle shake (continuous wind buffet while high up)
 local SUBTLE_AMPLITUDE = 0.1
 local SUBTLE_FREQUENCY = 30
 
--- Big shake (intense buffet once close to ground)
 local BIG_AMPLITUDE    = 0.5
 local BIG_FREQUENCY    = 50
 
--- Height at/below which the big shake kicks in (studs, Y-axis)
--- Read live from config so map swaps take effect.
 local function getHeightThreshold()
 	return altitudeConfig.CameraMassiveShakeHeight
 end
 
--- Lerp factor: higher = snappier (shake actually shakes instead of drifting)
 local SMOOTHNESS       = 0.5
 
--- Time (seconds) to smoothly fade back to normal when StopEffect is called
 local FADE_OUT_TIME    = 0.5
 
--- =========================================================
--- INTERNAL STATE
--- =========================================================
 local mainConnection = nil
 local fadeConnection = nil
 local activeHumanoid = nil
 local activeRoot     = nil
 
--- =========================================================
--- CORE SHAKE GENERATOR
--- =========================================================
--- Mix sin + noise at different frequencies for a chaotic, buzzy wind-buffet feel.
--- Pure noise drifts too slowly; pure sin feels robotic. Mix = organic shake.
 local function computeOffset(amplitude, frequency)
 	local t = tick()
 	local x = (math.sin(t * frequency)       + math.noise(t * frequency * 0.3, 0, 0)) * amplitude * 0.5
@@ -55,30 +32,19 @@ local function computeOffset(amplitude, frequency)
 	return Vector3.new(x, y, z)
 end
 
--- =========================================================
--- PUBLIC: SUBTLE SHAKE (one frame's worth)
--- =========================================================
 function CameraShakeModule.SubtleShake(humanoid)
 	if not humanoid or not humanoid.Parent then return end
 	local target = computeOffset(SUBTLE_AMPLITUDE, SUBTLE_FREQUENCY)
 	humanoid.CameraOffset = humanoid.CameraOffset:Lerp(target, SMOOTHNESS)
 end
 
--- =========================================================
--- PUBLIC: BIG SHAKE (one frame's worth)
--- =========================================================
 function CameraShakeModule.BigShake(humanoid)
 	if not humanoid or not humanoid.Parent then return end
 	local target = computeOffset(BIG_AMPLITUDE, BIG_FREQUENCY)
 	humanoid.CameraOffset = humanoid.CameraOffset:Lerp(target, SMOOTHNESS)
 end
 
--- =========================================================
--- PUBLIC: START EFFECT
--- Call this when the player begins skydiving.
--- =========================================================
 function CameraShakeModule.StartEffect()
-	-- Cancel anything that was already running
 	CameraShakeModule.StopEffect()
 
 	local character = localPlayer.Character or localPlayer.CharacterAdded:Wait()
@@ -102,11 +68,6 @@ function CameraShakeModule.StartEffect()
 	end)
 end
 
--- =========================================================
--- PUBLIC: STOP EFFECT
--- Call this when the player lands / opens parachute / dies.
--- Smoothly fades the camera back to its neutral position.
--- =========================================================
 function CameraShakeModule.StopEffect()
 	if mainConnection then
 		mainConnection:Disconnect()
@@ -118,14 +79,11 @@ function CameraShakeModule.StopEffect()
 	end
 
 	local humanoid = activeHumanoid
-	local root     = activeRoot          -- grab before nilling
+	local root     = activeRoot
 	activeHumanoid = nil
 	activeRoot     = nil
 
 	if humanoid and humanoid.Parent then
-		-- Lock in the amplitude/frequency we were shaking at right now.
-		-- If we were in BigShake territory, the fade must start from BIG_AMPLITUDE,
-		-- otherwise you get a sudden 0.5 -> 0.1 drop the instant StopEffect runs.
 		local startAmplitude = SUBTLE_AMPLITUDE
 		local startFrequency = SUBTLE_FREQUENCY
 		if root and root.Parent and root.Position.Y <= getHeightThreshold() then
@@ -146,7 +104,6 @@ function CameraShakeModule.StopEffect()
 			local eased = 1 - (1 - progress) ^ 3
 			local remainingIntensity = 1 - eased
 
-			-- Fade from the amplitude we actually were at, not a hardcoded one.
 			local fadeAmplitude = startAmplitude * remainingIntensity
 			local target = computeOffset(fadeAmplitude, startFrequency)
 			humanoid.CameraOffset = humanoid.CameraOffset:Lerp(target, SMOOTHNESS)

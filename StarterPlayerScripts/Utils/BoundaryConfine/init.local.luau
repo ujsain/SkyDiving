@@ -1,8 +1,4 @@
 --!strict
--- BoundaryConfine
--- Thin event router. Owns the config and hands it to the Logic module on start.
--- Boundary is active only while the player is falling -- starts on playerStartedFalling,
--- stops on playerLanded (with a self-stop ground-detection safety net inside Logic).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -14,7 +10,6 @@ local playerStartedFalling = EventHub.playerStartedFalling :: BindableEvent
 local playerLanded = EventHub.playerLanded :: BindableEvent
 
 playerStartedFalling.Event:Connect(function()
-	-- Read boundary from current map config each dive
 	local boundary = MapConfig.get("Boundary") or {}
 	local CONFIG = {
 		MIN_X = boundary.MIN_X or -315,

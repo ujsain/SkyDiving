@@ -1,14 +1,3 @@
---[[
-	FuseService  (ServerScriptService.Data.PetSystem.FuseService)
-
-	Server-authoritative pet fusion.
-	  - Select 1-5 pets of the same DefId AND same Multiplier
-	  - Each pet = +20% success chance
-	  - Success: all consumed, 1 new pet with 15% higher multiplier
-	  - Failure: all consumed, nothing returned
-	  - Multiplier capped by per-pet MaxMultiplier from PetLib
-]]
-
 local Players            = game:GetService("Players")
 local ReplicatedStorage  = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -20,10 +9,6 @@ local PetConfig   = require(ReplicatedStorage.PetSystem.Pets.PetConfig)
 local EventHub    = require(ReplicatedStorage.EventHub)
 
 local FuseService = {}
-
---------------------------------------------------------------------------------
--- Helpers
---------------------------------------------------------------------------------
 
 local function getProfile(player: Player)
 	return DataManager.GetProfile(player)
@@ -41,10 +26,6 @@ local function nextPetId(profile): string
 	return "pet_" .. profile.Data.PetIdCounter
 end
 
---------------------------------------------------------------------------------
--- Cooldown
---------------------------------------------------------------------------------
-
 local FUSE_COOLDOWN = 1.5
 local lastFuseTime: { [Player]: number } = {}
 
@@ -54,12 +35,7 @@ local function isOnCooldown(player: Player): boolean
 	return (tick() - last) < FUSE_COOLDOWN
 end
 
---------------------------------------------------------------------------------
--- Core fuse logic
---------------------------------------------------------------------------------
-
 function FuseService.Fuse(player: Player, petUIDs: { string })
-	-- Cooldown check
 	if isOnCooldown(player) then
 		return { success = false, error = "Cooldown" }
 	end
@@ -69,7 +45,6 @@ function FuseService.Fuse(player: Player, petUIDs: { string })
 		return { success = false, error = "No profile" }
 	end
 
-	-- Validate count
 	if type(petUIDs) ~= "table" then
 		return { success = false, error = "Invalid input" }
 	end
@@ -79,7 +54,6 @@ function FuseService.Fuse(player: Player, petUIDs: { string })
 		return { success = false, error = "Invalid selection count" }
 	end
 
-	-- Validate all pets exist, none equipped, all same DefId + same Multiplier
 	local firstDefId = nil
 	local firstMult  = nil
 	local seenUIDs   = {}
@@ -89,7 +63,6 @@ function FuseService.Fuse(player: Player, petUIDs: { string })
 			return { success = false, error = "Invalid UID" }
 		end
 
-		-- No duplicates
 		if seenUIDs[uid] then
 			return { success = false, error = "Duplicate pet" }
 		end
@@ -112,43 +85,35 @@ function FuseService.Fuse(player: Player, petUIDs: { string })
 		end
 	end
 
-	-- Check MaxMultiplier cap
 	local def = PetLib.GetDef(firstDefId)
 	if not def then
 		return { success = false, error = "Unknown pet type" }
 	end
 
 	local newMultiplier = math.floor(firstMult * (1 + PetConfig.FUSE_MULTIPLIER_RATE))
-	-- Ensure at least +1 so fusion always makes progress
 	if newMultiplier <= firstMult then
 		newMultiplier = firstMult + 1
 	end
-	-- Cap at max
 	if newMultiplier > def.MaxMultiplier then
 		newMultiplier = def.MaxMultiplier
 	end
 
-	-- If already at cap, reject
 	if firstMult >= def.MaxMultiplier then
 		return { success = false, error = "Already at max multiplier" }
 	end
 
-	-- Set cooldown
 	lastFuseTime[player] = tick()
 
-	-- Roll for success
 	local chance = count * PetConfig.FUSE_CHANCE_PER_PET
 	local roll = math.random(1, 100)
 	local succeeded = roll <= chance
 
-	-- Remove ALL selected pets regardless of outcome
 	for _, uid in petUIDs do
-		PetService.UnequipPet(player, uid)  -- safety, in case somehow equipped
+		PetService.UnequipPet(player, uid)
 		profile.Data.Pets[uid] = nil
 	end
 
 	if succeeded then
-		-- Create upgraded pet
 		local newUID = nextPetId(profile)
 		profile.Data.Pets[newUID] = {
 			DefId      = firstDefId,
@@ -175,10 +140,6 @@ function FuseService.Fuse(player: Player, petUIDs: { string })
 	end
 end
 
---------------------------------------------------------------------------------
--- Init
---------------------------------------------------------------------------------
-
 function FuseService.Init()
 	EventHub.FuseRemote.OnServerEvent:Connect(function(player, action, ...)
 		if typeof(action) ~= "string" then return end
@@ -190,7 +151,6 @@ function FuseService.Init()
 			local result = FuseService.Fuse(player, petUIDs)
 			EventHub.FuseRemote:FireClient(player, "fuseResult", result)
 
-			-- Sync inventory
 			local pets, equipped = PetService.GetPets(player)
 			EventHub.PetRemote:FireClient(player, "sync", pets, equipped)
 		end

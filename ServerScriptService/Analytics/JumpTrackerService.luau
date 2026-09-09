@@ -1,34 +1,14 @@
---[[
-	JumpTrackerService (ServerScriptService.Analytics.JumpTrackerService)
-
-	Per-jump economy tracker. One "Jump" row per plane throw, plus
-	"Ground" rows that absorb coin activity between jumps (eggs, gliders,
-	planes bought while Idle / Boarding / Cutscene).
-
-	Row lifecycle:
-	  OpenJump  — called by CutsceneRunner at the exact throw moment.
-	              Snapshots equipped pets, current glider, plane name.
-	  OnCoinEvent — called by CoinService.Add/Spend on every coin change.
-	              Accumulates into the open jump row, else the ground row.
-	  CloseJump — called from DataInit on BroadcastScore (every landing).
-	  Aborts    — death / leave / stuck > 5 min → row logged with no score.
-
-	Storage: JumpLogStore (own DataStore, NOT ProfileStore).
-	Reading: require(...Analytics.JumpLogStore).Print(userId)
-]]
-
 local Players             = game:GetService("Players")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local DataManager  = require(ServerScriptService.Data.DataManager)
 local JumpLogStore = require(ServerScriptService.Analytics.JumpLogStore)
 
-local FLUSH_EVERY_ROWS = 5     -- DataStore write every N closed rows
-local JUMP_TIMEOUT     = 300   -- force-abort a jump stuck open > 5 min
+local FLUSH_EVERY_ROWS = 5
+local JUMP_TIMEOUT     = 300
 
 local JumpTrackerService = {}
 
--- sessions[player] = { ground = row?, jump = row?, jumpNo = n?, rows = n }
 local sessions: { [Player]: any } = {}
 
 local function newRow(rowType: string)
@@ -95,11 +75,6 @@ local function abortJump(player: Player, s)
 	s.ground = newRow("Ground")
 end
 
---------------------------------------------------------------------------------
--- Public API (called from CoinService / CutsceneRunner / DataInit)
---------------------------------------------------------------------------------
-
---- delta: +amount on Add, -amount on Spend. reason: CoinService reason string.
 function JumpTrackerService.OnCoinEvent(player: Player, delta: number, reason: string?)
 	local s = getSession(player)
 	local row = s.jump or s.ground
@@ -117,14 +92,11 @@ function JumpTrackerService.OnCoinEvent(player: Player, delta: number, reason: s
 	end
 end
 
---- Called at the server-authoritative throw moment.
 function JumpTrackerService.OpenJump(player: Player, planeName: string?)
 	local s = getSession(player)
 
-	-- Previous jump never closed (shouldn't happen) → log it as aborted.
 	if s.jump then abortJump(player, s) end
 
-	-- Ground row covering the time since the last landing closes here.
 	closeGroundIfActive(player, s)
 
 	if not s.jumpNo then
@@ -143,11 +115,9 @@ function JumpTrackerService.OpenJump(player: Player, planeName: string?)
 	s.jump = row
 end
 
---- Called on every landing (BroadcastScore → DataInit → here).
 function JumpTrackerService.CloseJump(player: Player, score: number?)
 	local s = sessions[player]
 	if not s or not s.jump then
-		-- Score with no open jump = tampered client or missed open. Log anomaly.
 		warn("[JumpTracker] CloseJump with no open jump:", player.Name, "score=", score)
 		return
 	end
@@ -162,9 +132,6 @@ function JumpTrackerService.CloseJump(player: Player, score: number?)
 	s.ground = newRow("Ground")
 end
 
---------------------------------------------------------------------------------
--- Wiring (called once from DataInit)
---------------------------------------------------------------------------------
 function JumpTrackerService.Init()
 	local function watchCharacter(player: Player, char: Model)
 		local hum = char:WaitForChild("Humanoid", 10)
@@ -201,7 +168,6 @@ function JumpTrackerService.Init()
 		sessions[player] = nil
 	end)
 
-	-- Safety sweep: a jump stuck open (no landing, no death) gets aborted.
 	task.spawn(function()
 		while true do
 			task.wait(60)
